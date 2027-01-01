@@ -7,8 +7,8 @@
     <meta name="description" content="余烬回廊 EMBER CORRIDOR —— 第一人称熔炉地牢动作 Roguelite，支持桌面与 WebXR。" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2314161A'/%3E%3Cpath d='M32 8 C40 22 50 30 44 44 C40 52 24 52 20 44 C16 36 22 30 24 22 C28 28 30 20 32 8 Z' fill='%23FFB347'/%3E%3Cpath d='M32 30 C36 38 40 42 36 48 C33 52 27 50 26 46 C26 40 30 36 32 30 Z' fill='%237A1E1E'/%3E%3C/svg%3E" />
     <title>余烬回廊 · EMBER CORRIDOR</title>
-    <script type="module" crossorigin src="./assets/index-B5pbKlzI.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-o-_2Yml-.css">
+    <script type="module" crossorigin src="./assets/index-xCw39_7Q.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BfgJwci9.css">
   </head>
   <body>
     <div id="app" data-testid="app">
@@ -53,7 +53,14 @@
         </div>
 
         <div id="crosshair" data-testid="crosshair" class="crosshair" aria-hidden="true"><i></i><i></i></div>
+        <div id="damage-direction" data-testid="damage-direction" class="damage-direction" aria-hidden="true"></div>
         <div id="damage-flash" data-testid="damage-flash" class="damage-flash" aria-hidden="true"></div>
+        <div id="low-hp-vignette" data-testid="low-hp-vignette" class="low-hp-vignette" aria-hidden="true"></div>
+        <div id="combo-badge" data-testid="combo-badge" class="combo-badge" hidden aria-live="off">
+          <div class="combo-line"><span id="combo-count" data-testid="combo-count" class="combo-count">0</span><span id="combo-label" data-testid="combo-label" class="combo-label">连击</span></div>
+          <div class="combo-meter"><div id="combo-fill" data-testid="combo-fill" class="combo-fill"></div></div>
+        </div>
+        <div id="kill-banner" data-testid="kill-banner" class="kill-banner" hidden aria-live="polite"></div>
         <div id="hint-bar" data-testid="hint-bar" class="hint-bar">WASD 移动 · 鼠标瞄准 · 左键攻击 · 右键格挡/弹反 · Shift 冲刺 · Q 剑气 · Esc 暂停</div>
       </div>
 
