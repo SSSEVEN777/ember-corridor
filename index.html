@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#14161A" />
+    <meta name="description" content="余烬回廊 EMBER CORRIDOR —— 第一人称熔炉地牢动作 Roguelite，支持桌面与 WebXR。" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2314161A'/%3E%3Cpath d='M32 8 C40 22 50 30 44 44 C40 52 24 52 20 44 C16 36 22 30 24 22 C28 28 30 20 32 8 Z' fill='%23FFB347'/%3E%3Cpath d='M32 30 C36 38 40 42 36 48 C33 52 27 50 26 46 C26 40 30 36 32 30 Z' fill='%237A1E1E'/%3E%3C/svg%3E" />
+    <title>余烬回廊 · EMBER CORRIDOR</title>
+    <script type="module" crossorigin src="./assets/index-WP4TpMxb.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-o-_2Yml-.css">
+  </head>
+  <body>
+    <div id="app" data-testid="app">
+      <canvas id="game-canvas" data-testid="game-canvas" aria-label="余烬回廊 3D 游戏画面"></canvas>
+
+      <!-- ===== 战斗 HUD（覆盖层，pointer-events: none） ===== -->
+      <div id="hud" data-testid="hud" class="hud" hidden>
+        <div class="hud-top">
+          <div class="hud-block hud-vitals">
+            <div class="hp-row">
+              <span class="hud-label">生命</span>
+              <div class="bar hp-bar"><div id="hp-fill" data-testid="hp-fill" class="bar-fill hp-fill" style="width: 100%"></div></div>
+              <span id="hp-text" data-testid="hp-text" class="hud-value">100 / 100</span>
+            </div>
+            <div class="hp-row dash-row">
+              <span class="hud-label">冲刺</span>
+              <div class="bar dash-bar"><div id="dash-fill" data-testid="dash-fill" class="bar-fill dash-fill" style="width: 100%"></div></div>
+              <span id="dash-text" data-testid="dash-text" class="hud-value hud-minor">就绪</span>
+            </div>
+            <div class="hp-row dash-row qi-row">
+              <span class="hud-label">剑气</span>
+              <div class="bar dash-bar qi-bar"><div id="qi-fill" data-testid="qi-fill" class="bar-fill dash-fill qi-fill" style="width: 100%"></div></div>
+              <span id="qi-text" data-testid="qi-text" class="hud-value hud-minor">就绪</span>
+            </div>
+          </div>
+          <div class="hud-block hud-center">
+            <div id="room-label" data-testid="room-label" class="room-label">第 1 / 7 层 · 余烬前厅</div>
+            <div class="hud-sub"><span id="enemy-count" data-testid="enemy-count" class="enemy-count">敌人 0</span></div>
+          </div>
+          <div class="hud-block hud-right">
+            <div class="score-row"><span class="hud-label">余烬</span><span id="score-value" data-testid="score-value" class="score-value">0</span></div>
+            <div id="upgrade-list" data-testid="upgrade-list" class="upgrade-list" aria-label="已选词条"></div>
+          </div>
+        </div>
+
+        <div id="boss-bar-wrap" data-testid="boss-bar-wrap" class="boss-bar-wrap" hidden>
+          <div class="boss-head">
+            <span id="boss-name" data-testid="boss-name" class="boss-name">熔炉典狱长</span>
+            <span id="boss-hp-text" data-testid="boss-hp-text" class="boss-hp-text">0 / 0</span>
+          </div>
+          <div class="bar boss-bar"><div id="boss-fill" data-testid="boss-fill" class="bar-fill boss-fill" style="width: 100%"></div></div>
+        </div>
+
+        <div id="crosshair" data-testid="crosshair" class="crosshair" aria-hidden="true"><i></i><i></i></div>
+        <div id="damage-flash" data-testid="damage-flash" class="damage-flash" aria-hidden="true"></div>
+        <div id="hint-bar" data-testid="hint-bar" class="hint-bar">WASD 移动 · 鼠标瞄准 · 左键攻击 · 右键格挡/弹反 · Shift 冲刺 · Q 剑气 · Esc 暂停</div>
+      </div>
+
+      <!-- ===== 标题 / 大厅 ===== -->
+      <section id="screen-title" data-testid="screen-title" class="screen screen-title" aria-label="标题画面" hidden>
+        <div class="title-vignette" aria-hidden="true"></div>
+        <div class="title-layout">
+          <p class="title-eyebrow">EMBER CORRIDOR</p>
+          <h1 class="game-title">余烬回廊</h1>
+          <p class="title-tagline">熔炉已熄，唯余烬未冷。<br />穿过六间试炼厅，击败熔炉典狱长。</p>
+          <div class="title-actions">
+            <button type="button" id="btn-start" data-testid="btn-start" class="btn btn-primary btn-lg">开始试炼</button>
+            <button type="button" id="btn-enter-vr" data-testid="btn-enter-vr" class="btn btn-frost">进入 VR</button>
+            <button type="button" id="btn-title-settings" data-testid="btn-title-settings" class="btn btn-ghost">设置</button>
+          </div>
+          <p id="xr-status" data-testid="xr-status" class="xr-status" role="status">正在检测 VR 支持…</p>
+          <p class="title-controls">WASD 移动 · 鼠标瞄准 · 左键攻击 · 右键格挡/弹反 · Shift 冲刺 · Q 剑气 · Esc 暂停</p>
+          <p id="title-record" data-testid="title-record" class="title-record"></p>
+        </div>
+        <p class="title-foot">桌面端建议鼠标锁定；VR 端使用 PICO 4 手柄（右手挥舞攻击 / 按住扳机挥舞释放剑气 / 左手握持格挡 / 左摇杆平移 / 右握持 + 左摇杆传送 / A/X 冲刺）</p>
+      </section>
+
+      <!-- ===== 暂停 ===== -->
+      <section id="screen-pause" data-testid="screen-pause" class="screen screen-dim" aria-label="暂停菜单" hidden>
+        <div class="card pause-card">
+          <p class="card-eyebrow">PAUSED</p>
+          <h2 class="card-title">已暂停</h2>
+          <p id="pause-sub" data-testid="pause-sub" class="card-sub">呼吸一下，余烬仍在等你。</p>
+          <div class="stack">
+            <button type="button" id="btn-resume" data-testid="btn-resume" class="btn btn-primary">继续试炼</button>
+            <button type="button" id="btn-pause-settings" data-testid="btn-pause-settings" class="btn btn-frost">设置</button>
+            <button type="button" id="btn-perf-toggle" data-testid="btn-perf-toggle" class="btn btn-ghost" aria-pressed="false">性能面板</button>
+            <button type="button" id="btn-abandon" data-testid="btn-abandon" class="btn btn-danger">放弃本局并返回大厅</button>
+          </div>
+          <p class="pause-keys">Esc 继续 · F3 / P 切换性能面板</p>
+        </div>
+      </section>
+
+      <!-- ===== 奖励选择 ===== -->
+      <section id="screen-reward" data-testid="screen-reward" class="screen screen-dim" aria-label="选择余烬祝福" hidden>
+        <div class="reward-wrap">
+          <p id="reward-eyebrow" data-testid="reward-eyebrow" class="card-eyebrow">ROOM CLEARED</p>
+          <h2 class="card-title" data-testid="reward-title">选择余烬祝福</h2>
+          <p id="reward-sub" data-testid="reward-sub" class="card-sub">从三份馈赠中择其一，继续深入回廊。</p>
+          <div id="reward-cards" data-testid="reward-cards" class="reward-cards"></div>
+          <p class="reward-keys">按 <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> 或点击卡牌选择 · Esc 暂停</p>
+        </div>
+      </section>
+
+      <!-- ===== 设置（标题 / 暂停共用） ===== -->
+      <section id="screen-settings" data-testid="screen-settings" class="screen screen-dim modal" aria-label="设置" hidden>
+        <div class="card settings-card">
+          <p class="card-eyebrow">SETTINGS</p>
+          <h2 class="card-title">设置</h2>
+          <div class="setting-row">
+            <label for="set-volume">主音量 <span id="set-volume-value" data-testid="set-volume-value" class="setting-value">80%</span></label>
+            <input type="range" id="set-volume" data-testid="set-volume" min="0" max="100" step="1" value="80" />
+          </div>
+          <div class="setting-row">
+            <label for="set-mouse-sensitivity">鼠标灵敏度 <span id="set-mouse-sensitivity-value" data-testid="set-mouse-sensitivity-value" class="setting-value">1.0×</span></label>
+            <input type="range" id="set-mouse-sensitivity" data-testid="set-mouse-sensitivity" min="0.4" max="3.0" step="0.1" value="1.0" />
+          </div>
+          <div class="setting-row setting-inline">
+            <label for="set-snap-turn">VR 分段瞬转角度</label>
+            <select id="set-snap-turn" data-testid="set-snap-turn">
+              <option value="30">30°</option>
+              <option value="45">45°</option>
+            </select>
+          </div>
+          <div class="setting-row setting-check">
+            <label for="set-teleport-enabled"><input type="checkbox" id="set-teleport-enabled" data-testid="set-teleport-enabled" /> 启用 VR 右握持传送（右握持 + 左摇杆）</label>
+          </div>
+          <div class="setting-row setting-check">
+            <label for="set-haptics"><input type="checkbox" id="set-haptics" data-testid="set-haptics" /> 手柄震动反馈（需设备支持）</label>
+          </div>
+          <div class="setting-row setting-check">
+            <label for="set-muted"><input type="checkbox" id="set-muted" data-testid="set-muted" /> 静音</label>
+          </div>
+          <div class="row settings-foot">
+            <button type="button" id="btn-settings-close" data-testid="btn-settings-close" class="btn btn-primary">完成</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== VR 安全确认 ===== -->
+      <section id="screen-vr-safety" data-testid="screen-vr-safety" class="screen screen-dim modal" aria-label="VR 安全确认" hidden>
+        <div class="card safety-card">
+          <p class="card-eyebrow">VR SAFETY</p>
+          <h2 class="card-title">进入 VR 前的安全确认</h2>
+          <ul class="safety-list">
+            <li>确认你拥有至少 <strong>2m × 2m</strong> 的干净安全区，并处于稳定站姿或坐姿。</li>
+            <li>清除周围障碍物（桌角、灯具、线缆），确保挥动手臂不会碰到硬物。</li>
+            <li>建议短时体验（每次 10–15 分钟）；若出现眩晕、恶心或不适，请立即停止并摘下头显。</li>
+            <li>传送与分段瞬转仅用于辅助移动，请始终留意脚下的真实环境。</li>
+          </ul>
+          <div class="row">
+            <button type="button" id="btn-vr-safety-confirm" data-testid="btn-vr-safety-confirm" class="btn btn-primary">我已了解，继续进入 VR</button>
+            <button type="button" id="btn-vr-safety-cancel" data-testid="btn-vr-safety-cancel" class="btn btn-ghost">取消</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 结算 ===== -->
+      <section id="screen-result" data-testid="screen-result" class="screen screen-dim" aria-label="本局结算" hidden>
+        <div class="card result-card">
+          <p class="card-eyebrow" id="result-eyebrow" data-testid="result-eyebrow">RUN COMPLETE</p>
+          <h2 class="card-title result-title" id="result-title" data-testid="result-title">胜利</h2>
+          <p class="card-sub" id="result-subtitle" data-testid="result-subtitle">熔炉典狱长已被击败</p>
+          <div class="result-grid">
+            <div class="result-cell"><span class="result-label">用时</span><span class="result-value" id="result-time" data-testid="result-time">00:00</span></div>
+            <div class="result-cell"><span class="result-label">到达层数</span><span class="result-value" id="result-room" data-testid="result-room">1 / 7</span></div>
+            <div class="result-cell"><span class="result-label">击杀</span><span class="result-value" id="result-kills" data-testid="result-kills">0</span></div>
+            <div class="result-cell"><span class="result-label">余烬得分</span><span class="result-value" id="result-score" data-testid="result-score">0</span></div>
+          </div>
+          <div class="result-upgrades">
+            <span class="result-label">已选祝福</span>
+            <div id="result-upgrades" data-testid="result-upgrades" class="upgrade-list"></div>
+          </div>
+          <p class="result-seed">种子 <span id="result-seed" data-testid="result-seed">0</span><span id="result-best" data-testid="result-best" class="result-best"></span></p>
+          <div class="row result-actions">
+            <button type="button" id="btn-retry" data-testid="btn-retry" class="btn btn-primary">再次挑战</button>
+            <button type="button" id="btn-back-lobby" data-testid="btn-back-lobby" class="btn btn-ghost">返回大厅</button>
+          </div>
+          <p class="result-keys">Enter 再次挑战 · 胜利后重开将使用新的种子</p>
+        </div>
+      </section>
+
+      <!-- ===== 性能面板 / 迷你状态 / Toast ===== -->
+      <aside id="perf-panel" data-testid="perf-panel" class="perf-panel" aria-label="性能面板" hidden>
+        <div class="perf-head"><span class="perf-title">性能</span><span id="perf-mode" data-testid="perf-mode" class="perf-mode">桌面</span></div>
+        <div class="perf-row"><span>FPS</span><span id="perf-fps" data-testid="perf-fps">--</span></div>
+        <div class="perf-row"><span>帧耗时</span><span id="perf-frame" data-testid="perf-frame">-- ms</span></div>
+        <div class="perf-row"><span>绘制</span><span id="perf-draw" data-testid="perf-draw">--</span></div>
+        <div class="perf-row"><span>场景</span><span id="perf-meshes" data-testid="perf-meshes">--</span></div>
+      </aside>
+      <div id="perf-mini" data-testid="perf-mini" class="perf-mini" aria-hidden="true" hidden>FPS -- · -- ms · meshes --</div>
+      <div id="toast" data-testid="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    </div>
+    <noscript>
+      <div class="noscript-card">需要启用 JavaScript 才能运行《余烬回廊》。</div>
+    </noscript>
+  </body>
+</html>
