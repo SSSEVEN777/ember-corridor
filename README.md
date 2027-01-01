@@ -2,6 +2,13 @@
 
 面向 PICO 4 / WebXR 的第一人称动作肉鸽垂直切片，桌面浏览器可键鼠直接试玩。低多边形四色熔炉世界（炭黑 / 暗红 / 琥珀 / 霜蓝），一局六间试炼厅 + 熔炉典狱长 Boss，12 种可叠层的余烬 / 霜蚀 / 疾风词条。
 
+## 在线试玩（永久 HTTPS 链接）
+
+- 源码仓库：<https://github.com/SSSEVEN777/ember-corridor>（`main` 分支）
+- GitHub Pages：**<https://ssseven777.github.io/ember-corridor/>**（强制 HTTPS，可信证书；PICO 4 浏览器可直接进入 WebXR，且电脑关机后仍可访问）
+- 更新线上版本：改完代码后执行 `pnpm deploy:pages`（重新构建 `dist/` 并推送到 `gh-pages` 分支）；源码变更另行 `git add && git commit && git push` 到 `main`。
+- `vite.config.ts` 中 `base: './'` 使构建产物使用相对资源路径，适配 `/ember-corridor/` 子路径部署。
+
 ## 当前实现状态
 
 | 范围 | 状态 | 依据 |
