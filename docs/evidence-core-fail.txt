@@ -1,0 +1,50 @@
+﻿373 | AssertionError: expected true to be false // Object.is equality | 种子与 RNG > Rng.chance：边界不消耗随机数，概率约为阈值
+408 | AssertionError: expected 18 to be greater than or equal to 19 | 种子与 RNG > new RunEngine 同样种子的战斗随机流一致（默认 RNG 暴击序列相同）
+758 | Error: engineWithUpgrades: cannot obtain [gale_crit, gale_crit] across rooms | 房间生成与奖励三选一 > 清空普通房 → reward：选项确定且排除已满层升级；重复清房不改变选项
+943 | AssertionError: expected '{"seed":"dt-seed","phase":"combat","r…' to be '{"seed":"dt-seed","phase":"combat","r…' // Object.is equality | 玩家移动、转向与碰撞边界 > dt 钳制到 MAX_DT；非法 dt / 非有限输入被安全忽略
+972 | AssertionError: expected false to be true // Object.is equality | 玩家移动、转向与碰撞边界 > isWalkable：边界、障碍、半径参数、非法参数与 includeEnemies
+1171 | AssertionError: expected 0.4 to be +0 // Object.is equality | 自动索敌攻击、暴击与回响 > 攻击冷却 0.55s：按住攻击约每 0.60s 出手一次（帧步长 0.05s），2 秒 4 次命中
+1190 | Error: engineWithUpgrades: cannot obtain [gale_dance] across rooms | 自动索敌攻击、暴击与回响 > gale_dance：1 层冷却 ×0.85（帧距 10）、2 层 ×0.85²（帧距 8），输出确实变快
+1231 | Error: engineWithUpgrades: cannot obtain [gale_crit] across rooms | 自动索敌攻击、暴击与回响 > gale_crit：每层暴击率 +10%（阈值 0.14 暴击 / 0.16 不暴击）
+1259 | Error: engineWithUpgrades: cannot obtain [gale_echo] across rooms | 自动索敌攻击、暴击与回响 > gale_echo：25%×层数概率追加 60% 伤害；未触发不追加；已满 2 层上限
+1282 | Error: engineWithUpgrades: cannot obtain [gale_echo] across rooms | 自动索敌攻击、暴击与回响 > 回响追加伤害不参与暴击（恒定 60% 主伤害）；主击暴击时为 0.6×28=16.8
+1299 | Error: engineWithUpgrades: cannot obtain [ember_edge, gale_echo] across rooms | 自动索敌攻击、暴击与回响 > 回响不重复触发 on-hit 附魔（烬刃/霜触只结算一次，计数只 +1）
+1322 | Error: engineWithUpgrades: cannot obtain [ember_edge, ember_brand, gale_echo] across rooms | 自动索敌攻击、暴击与回响 > 回响与烙印叠加：第二次主击 28×1.2=33.6，回响 33.6×0.6=20.16（不回响过增伤）
+1337 | Error: engineWithUpgrades: cannot obtain [gale_echo] across rooms | 自动索敌攻击、暴击与回响 > 回响在目标被主攻击击杀时不会追加（跳过已死目标）
+1375 | AssertionError: expected 97.3 to be close to 94.6, received difference is 2.700000000000003, but expected 5e-10 | 格挡、弹反、无敌帧与受伤 > 格挡减伤 70%：stalker 近战 9 → 2.7，并发出 block 与 blocked 的 playerHit 事件
+1426 | AssertionError: expected 0.15000000000000008 to be close to 0.1, received difference is 0.05000000000000007, but expected 5e-10 | 格挡、弹反、无敌帧与受伤 > 弹反窗口 0.18s 内被近战命中：完全免伤、攻击者硬直 1.5s、发出 parry 事件；硬直期间不能行动
+1557 | AssertionError: expected +0 to be close to 0.18, received difference is 0.18, but expected 5e-10 | 格挡、弹反、无敌帧与受伤 > 弹反成功后 0.3s 内即使重新按下格挡也不能再次弹反（但可格挡减伤）；冷却结束后恢复
+1597 | AssertionError: expected 1 to be +0 // Object.is equality | 格挡、弹反、无敌帧与受伤 > 余烬冲刺提供 0.4s 无敌帧：冲刺开始时命中玩家的弹丸被闪避且不受伤
+1640 | AssertionError: expected 0.6499999999999999 to be close to 0.7, received difference is 0.050000000000000044, but expected 5e-7 | 格挡、弹反、无敌帧与受伤 > Boss 重砸（slam，半径 3.2m 近战 AoE）：弹反免伤并使 Boss 硬直 0.75s；硬直中不能出手
+1683 | AssertionError: expected +0 to be 1 // Object.is equality | 格挡、弹反、无敌帧与受伤 > 玩家 HP 归零进入 defeat：alive=false、blocking=false、发出 defeat 事件；后续 update 不再重复触发
+1720 | AssertionError: expected 6 to be close to 1.5, received difference is 4.5, but expected 5e-7 | 主动技能：余烬冲刺 > 瞬移 4.5m、0.4s 无敌、6s 冷却，对起点与终点 1.6m 内敌人各造成 8 伤害（每敌人一次）
+1826 | AssertionError: expected 5.450000000000002 to be close to 5.4, received difference is 0.0500000000000016, but expected 5e-10 | 主动技能：余烬冲刺 > skill 输入是按住状态做边沿触发：按住不会连发，冷却中按住/按放无效，冷却结束后需重新按下
+1857 | Error: engineWithUpgrades: cannot obtain [ember_edge] across rooms | 余烬 ember 升级 > ember_edge 烬刃：命中附加灼烧，3 秒内每秒 3×层数，共 3 跳；到期清层
+1879 | Error: engineWithUpgrades: cannot obtain [ember_edge, ember_edge] across rooms | 余烬 ember 升级 > ember_edge 2 层：每次命中 2 层 → 每秒 6 伤害（3 跳 = 18）
+1899 | Error: engineWithUpgrades: cannot obtain [ember_edge] across rooms | 余烬 ember 升级 > ember_edge：再次命中刷新持续时间（3 秒重新计时），跳伤节奏不提前重置
+1927 | Error: engineWithUpgrades: cannot obtain [ember_heart] across rooms | 余烬 ember 升级 > ember_heart 熔火之心：最大生命 +20×层数并立即回复；选取事件携带 rewardChosen/rewardChosen 数值
+1963 | AssertionError: expected 100 to be 85 // Object.is equality | 余烬 ember 升级 > ember_heart 回复只补到新上限：受伤后选取 +20 最大生命并回复 20（不溢出）
+1980 | Error: engineWithUpgrades: cannot obtain [ember_edge, ember_heart] across rooms | 余烬 ember 升级 > ember_heart 使灼烧每跳 +25%×层数：1 层 3 → 3.75，2 层 3 → 4.5
+2005 | Error: engineWithUpgrades: cannot obtain [ember_edge, ember_brand] across rooms | 余烬 ember 升级 > ember_brand 烙印：仅对灼烧中的敌人 +20%×层数；未灼烧不生效
+2031 | Error: engineWithUpgrades: cannot obtain [ember_nova] across rooms | 余烬 ember 升级 > ember_nova 余烬新星：玩家击杀触发 3m 爆炸 8×层数，不波及范围外敌人
+2064 | Error: engineWithUpgrades: cannot obtain [ember_nova, ember_nova] across rooms | 余烬 ember 升级 > ember_nova 2 层：爆炸 16 伤害；由爆炸击杀的敌人不再连锁触发新爆炸
+2096 | Error: engineWithUpgrades: cannot obtain [ember_edge, ember_nova] across rooms | 余烬 ember 升级 > ember_nova 只由玩家击杀触发：灼烧跳伤击杀也能触发（属于玩家来源）
+2121 | Error: engineWithUpgrades: cannot obtain [frost_touch] across rooms | 霜蚀 frost 升级 > frost_touch 霜触：命中减速 20%×层数，持续 2.5s，到期恢复速度
+2151 | Error: engineWithUpgrades: cannot obtain [frost_touch, frost_touch] across rooms | 霜蚀 frost 升级 > frost_touch 减速不会被霜蚀层数超过 2 层（cd 最大值 0.6 倍速）
+2185 | Error: engineWithUpgrades: cannot obtain [frost_armor] across rooms | 霜蚀 frost 升级 > frost_armor 霜甲：格挡减伤 70% → 每层 +25%（1 层 95%），上限 95%
+2208 | Error: engineWithUpgrades: cannot obtain [frost_touch, frost_burst] across rooms | 霜蚀 frost 升级 > frost_burst 碎冰：对减速/冻结/硬直中的敌人 +30%×层数；状态消失后不加成
+2254 | Error: engineWithUpgrades: cannot obtain [frost_prison] across rooms | 霜蚀 frost 升级 > frost_prison 永冻：跨敌人每累计 4 次命中冻结目标 1.2s（Boss 0.6s），触发后清零；冻结中不能移动/攻击但仍受伤
+2318 | Error: engineWithUpgrades: cannot obtain [frost_prison] across rooms | 霜蚀 frost 升级 > frost_prison 对 Boss：仍数到 4 才冻结，冻结时长 0.6s（不能移动），冻结中依然受伤
+2355 | Error: engineWithUpgrades: cannot obtain [frost_prison, frost_prison] across rooms | 霜蚀 frost 升级 > frost_prison 2 层：每 3 次命中触发冻结（跨敌人累计，触发后清零）
+2386 | Error: engineWithUpgrades: cannot obtain [gale_feather] across rooms | 疾风 gale 升级 > gale_feather 疾风羽：移动速度 +12%×层数（4.2 / 4.704 / 5.208）
+2397 | Error: engineWithUpgrades: cannot obtain [gale_feather, gale_feather] across rooms | 疾风 gale 升级 > gale_feather 与格挡叠加：格挡时仍减半（5.208 × 0.5）
+2423 | AssertionError: expected 4.3 to be close to 4.75, received difference is 0.4500000000000002, but expected 5e-7 | 敌人 AI：噬烬者 stalker > 接近玩家 → 停在下蹲距离 → windup 0.4s → 命中造成 9 伤害 → 进入 recover/冷却
+2514 | AssertionError: expected +0 to be 1 // Object.is equality | 敌人 AI：噬烬者 stalker > cinder 发射真实弹丸：windup 0.55s 后生成 1 发、速度 5.5、伤害 11、寿命有限，命中玩家造成 11 伤害
+2538 | AssertionError: expected 1 to be +0 // Object.is equality | 敌人 AI：噬烬者 stalker > cinder 弹丸撞障碍 / 飞出场外 / 寿命到期后消失，不造成伤害
+2651 | AssertionError: expected -1.641592653589794 to be close to 1.6415926535897931, received difference is 3.283185307179587, but expected 0.00005 | 敌人 AI：灰烬盾卫 warden > 正面朝向随 yaw 更新：背对时以 3.0 rad/s 转向玩家（0.5s 转 1.5 rad）
+2707 | AssertionError: expected 2.4499351089180457 to be greater than or equal to 2.449999 | 敌人之间的分离与场地约束 > 敌人追击玩家时不会穿进障碍，也不会越出场地边界
+2868 | AssertionError: expected +0 to be 1 // Object.is equality | Boss：熔炉典狱长 > 阶段 1 的扇形弹幕若命中未格挡的玩家：单发 12 伤害（同一波可多发命中）
+2984 | AssertionError: expected [ 5.4, 3.6, 5.4, 3, 5.4, 3.6 ] to deeply equal [ 5.4, 3, 5.4, 3, 5.4, 3 ] | Boss：熔炉典狱长 > 持续格挡可顶住阶段 2 的完整循环（重砸 5.4 / 弹幕单发 3.0），玩家存活
+3391 | AssertionError: expected +0 to be 19 // Object.is equality | 调试辅助方法 > debugKillAllEnemies：Boss 房直接胜利，事件/统计/效果与真实击杀一致
+3410 | Error: engineWithUpgrades: cannot obtain [ember_nova] across rooms | 调试辅助方法 > debugKillAllEnemies：普通房按敌人顺序逐个击杀并触发余烬新星；非 combat 阶段无效
+3793 | AssertionError: expected 0 to be greater than or equal to 1 | 长时间脚本化对局：不变量始终成立 > 无敌 Bot 自动追击最近敌人、轮换格挡与冲刺、清房后选 0 号升级——每帧检查边界/重叠/数值/阶段一致性

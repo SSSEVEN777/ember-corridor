@@ -1,0 +1,345 @@
+======================================================================
+余烬回廊 EMBER CORRIDOR —— 渲染层 / HUD / 菜单 / 主循环 交付证据
+(renderer 子代理；写入范围：src/render/**、src/ui/**、src/main.ts、src/styles.css、index.html、public/**、docs/render-evidence.txt)
+生成时间：2026-12-29（Asia/Shanghai）
+======================================================================
+
+[1] 命令结果（workdir = E:\deepseek\ember-corridor，均通过 cmd.exe /d /c 执行）
+----------------------------------------------------------------------
+1) cmd.exe /d /c "pnpm typecheck"      → TYPECHECK_EXIT=0
+   > tsc --noEmit  （无任何输出/错误）
+2) cmd.exe /d /c "pnpm test"           → TEST_EXIT=0
+   ✓ tests/smoke.test.ts (1 test)
+   ✓ tests/core-save.test.ts (30 tests)
+   ✓ tests/core-engine.test.ts (114 tests)
+   Test Files  3 passed (3)
+        Tests  145 passed (145)
+   Duration  311ms
+   （未新增/修改 tests/ 下任何文件；现有 145 项核心测试未受影响）
+3) cmd.exe /d /c "pnpm build"          → BUILD_EXIT=0
+   ✓ built in 376ms
+   dist/assets/index-Dp42tds2.js   1,833.35 kB │ gzip: 456.24 kB   （主 chunk，Babylon 核心按需打包）
+   其余为按需加载的 Babylon 小 chunk（default.vertex/fragment 等）
+   唯一告警：Some chunks are larger than 500 kB after minification（仅提示，非失败；未改 vite.config）
+   dist 产物：41 个文件 / 2,287,897 字节；dist/index.html 13,544 字节；已确认生成。
+
+[2] 无头浏览器冒烟（真实运行，非真机 VR）
+----------------------------------------------------------------------
+环境：Edge 159.0.4402.72 (C:\Program Files (x86)\Microsoft\EdgeCore\159.0.4402.72\msedge.exe) headless=true
+      + puppeteer-core 26.2.0 (E:\deepseek\konbini-verify\node_modules\puppeteer-core)
+      + vite preview --port 4173 --strictPort --host 127.0.0.1（跑完已停止，端口 4173 已释放，无残留 msedge/preview 进程）
+      渲染后端：SwiftShader 软件 WebGL（无 GPU），页面参数 ?seed=42&debug=1，视口 1280×720，末尾 390×844。
+脚本：C:\Users\Administrator\AppData\Local\Temp\ember-smoke\smoke.mjs（临时目录，不在仓库内）
+      （完整逐项日志见本文件末尾 [7]）
+结果：94 项检查全部通过，0 失败；pageerror = 0；console error = 0。
+覆盖并实测通过的路径：
+  - 大厅：标题画面可见，大标题「余烬回廊 / EMBER CORRIDOR」，三个按钮（开始试炼 / 进入 VR / 设置），
+    xr-status=「当前设备未检测到 VR（桌面预览模式）」；HUD/暂停/结算/奖励/设置/安全提示均为 hidden；
+    __emberDebug.snapshot() 返回 {phase:'lobby', seed:'42', fps>0, isXR:false, ...}。
+  - 开始 → combat：HUD 可见，room-label「第 1 / 7 层 · 余烬前厅」，hp-text「100 / 100」，enemy-count>0，准星可见。
+  - 输入：按住 KeyW 600ms 玩家位移 2.0m（z 6.0→4.09）；鼠标左键拖动/指针锁定视角使 yaw 变化（3.14→-1.86），
+    期间指针锁定成功（pointerLockElement 非空）；持续按住左键完成攻击输入；无报错/无致命页。
+    （实测中敌人 AI 正常推进并造成 9–18 点伤害，随后 killAll 清场。）
+  - __emberDebug.killAll() → 返回 true → phase='reward'：screen-reward 可见，标题「选择余烬祝福」，
+    3 张按钮卡 reward-card-0/1/2，各自 data-upgrade-id、data-rarity 与 snapshot.rewardOptions 顺序一致，
+    含 层数→下一层（Lv.0 → Lv.1）、流派、稀有度文字说明。
+  - 键盘 Digit1 选卡 → chooseUpgrade 成功 → 进入 roomIndex=1、enemies>0 的 combat；
+    upgrade-list 出现对应 .upgrade-chip[data-upgrade-id]，snapshot.upgrades 对应词条=1，room-label 更新为「第 2 / 7 层」。
+  - __emberDebug.skipToRoom(6) → roomIndex=6（「第 7 / 7 层 · 熔炉王座」），boss-bar-wrap 显示，
+    boss-name「熔炉典狱长」，boss-fill 有宽度百分比。
+  - __emberDebug.killAll()（Boss 房）→ phase='victory'：screen-result 可见，result-title「胜利」，
+    result-time 00:03，result-room 含 7，result-kills 3，result-score 120，result-upgrades「永冻 ×1」，result-seed 42。
+    localStorage['ember-corridor.save.v1']：runs=1, victories=1, bestRoom=6, bestFloor=7, lastSeed='42'（recordRun 只调用一次）。
+  - 点击 btn-retry → 新 RunEngine('43')（URL seed 42 依次 +1），roomIndex=0, hp=100/100, 结算层隐藏。
+  - Esc 暂停：paused=true，screen-pause 可见；btn-perf-toggle 后 perf-panel 可见（perf-fps/perf-frame/perf-draw 均有值）；
+    再按 Esc 恢复（paused=false，perf-panel 保留，符合「暂停与游戏中均可显示」）；P 隐藏 perf-panel；F3 显示。
+  - 设置（从暂停打开）：set-volume=30、set-mouse-sensitivity=2、set-snap-turn=30、set-teleport-enabled=true、
+    set-haptics=true、set-muted=true 即时写入并回显（30% / 2.0×）；
+    save.settings={volume:0.3, mouseSensitivity:2, snapTurnDeg:30, teleportEnabled:true, muted:true}；
+    renderer-prefs.v1={haptics:true,...}；在焦点位于 btn-settings-close 时按 Enter 只关闭设置回到暂停（paused 仍为 true）；
+    点 btn-resume 恢复（paused=false）。
+  - __emberDebug.setHp(0) → phase='defeat'：result-title「失败」，result-seed 43；save：runs=2, victories=1。
+  - btn-back-lobby → phase='lobby'，标题画面恢复，HUD/结算隐藏；大厅 snapshot.seed='43'。
+  - 大厅焦点位于 btn-start，按 Enter 直接开始新一局（seed='44', combat, hp 100/100）。
+  - 暂停 → btn-abandon → 回到大厅（中途放弃不计入 runs，符合只在 victory/defeat 首次 recordRun 一次）。
+  - 桌面无 XR 时点击 btn-enter-vr：不报错、仍在大厅、toast 显示
+    「当前设备未检测到 VR（桌面预览模式）。连接 PICO 4 并通过 HTTPS / PICO Browser 访问后可进入 VR。」，
+    xr-status 同步为「当前设备未检测到 VR（桌面预览模式）」。
+  - 刷新页面：save.runs=2, victories=1, lastSeed='43' 持久化；打开设置回显 30 / 2 / 30 / 三个勾选全部 true（含 haptics）。
+  - 390×844（DPR 2）：标题/按钮/设置/HUD 无横向溢出（scrollWidth=390=innerWidth）；标题三个按钮高度 56/48/48px ≥ 40px；
+    canvas 自适应窗口；战斗 HUD 可读（room、100 / 100、准星、perf-mini 位于 hint-bar 上方不重叠）。
+软件渲染下的性能读数（不代表真机/独显帧率）：滚动 FPS 约 13–21，帧耗时 47–74ms（SwiftShader 纯 CPU 光栅）；
+  合并后场景网格数：room0（2 敌人）21 网格、Boss 房 14 网格、结算画面 35 网格，均远低于 150 / 80 目标。
+  性能面板「绘制」一项：Babylon 9.40.0 的 Engine 没有公开 draw call 计数 API，故回退显示网格数（“N meshes”），面板「场景」行显示「N 网格 · M 弹丸」。
+
+    修复记录（冒烟首轮发现并已修复，最终轮 94/94 通过）：
+      - 首轮 boot 失败：index.html 缺少 data-testid="dash-text"（Hud 契约元素）→ 用脚本比对 src 中全部 64 个 q('...') 引用后
+        一次性补齐 dash-text / boss-hp-text / perf-mode / perf-meshes / perf-mini / reward-eyebrow / reward-sub /
+        title-record / pause-sub / set-volume-value / set-mouse-sensitivity-value / result-eyebrow / result-best / reward-title；
+        现在「src 引用但 index.html 缺失」= 0。
+      - 首轮 favicon 404 产生一条 console error → 在 index.html head 加入内联 data: SVG favicon（无外部资源）。
+      - 首轮大厅 snapshot.seed 为 ''（URL ?seed=42 时）→ main.ts 中 lastSeed 初始值改为 urlSeed ?? ''，大厅快照 seed='42'。
+      - 首轮卡标题选择器误用（脚本问题）与 runs>=3 断言过严（中途放弃不计入 runs，实际 runs=2 正确）→ 修正脚本后全绿。
+      - CSS 视觉修整：桌面标题「余烬回廊」由两行改为单行（font-size clamp(54px, 8.6vw, 118px) + nowrap）；
+        结算 result-cell 值单行显示；窄屏下 .perf-mini 抬到 hint-bar 上方避免文字重叠。
+
+[3] 交付文件清单与行数（相对 E:\deepseek\ember-corridor；总计 13 个文件 / 8,062 行）
+----------------------------------------------------------------------
+  193  index.html                 完整静态 DOM 契约骨架（全部 data-testid、语义标签、aria、内联 SVG favicon）+ /src/main.ts 入口
+ 1314  src/main.ts                装配 + 输入 + 游戏状态机 + 事件→音效/震动/画面反馈 + XR 分发 + 性能采样 + __emberDebug
+ 2223  src/styles.css             四色系（#14161A/#7A1E1E/#FFB347/#7FD8FF）+ 毛玻璃 + 响应式 1280/390 + 降低动效 + 高对比/强制色
+  245  src/render/fx.ts            FX 池：伤害浮字（DOM 覆盖层投影，池化）、地面环/预警/冲击/冰晶等网格池、弹反/格挡闪光
+  179  src/render/materials.ts     共享材质与四色色板、房间主题随 roomIndex 递进（越后熔炉越亮，Boss 房暗红+琥珀）
+  974  src/render/models.ts        PartKit（盒/球/锥/环/棱柱 → 按材质组合并网格）+ 4 种敌人程序化低模 + 第一人称剑/盾 + 弹丸/环/落点标记 + 环境余烬粒子场
+  977  src/render/scene.ts         Stage：房间几何（地面格线/围墙/柱子/熔炉/火盆/门扉）、灯光与暗红雾、敌人/弹丸/特效同步、事件驱动反馈、相机/玩家 rig、投影、XR 剑盾挂载
+  529  src/render/vrpanel.ts       VR 世界锚定 DynamicTexture 面板（lobby/combat 窄条/Boss 血条/reward 三卡/pause/result），脏检查+≤5Hz 重绘，射线选卡
+  521  src/render/xr.ts            XrSession：WebXRDefaultExperience 封装、手柄映射、分段瞬转、摇杆传送预览与合法性、震动能力检测、进入/退出恢复
+   71  src/ui/dom.ts               q() 契约取元素、clamp、formatTime('mm:ss')、稀有度标签、toPercent、表单/原生可激活判定、延迟聚焦
+  254  src/ui/hud.ts               HUD 同步（每帧条宽 + 10Hz 文本节流 + 词条 chips 差量更新）、Boss 条、受击/格挡/弹反染色 flash、toast、性能面板/迷你状态
+  503  src/ui/screens.ts           Overlays：标题/暂停/奖励/设置/VR 安全/结算六层显隐与焦点管理、卡牌渲染与防连点锁、Enter/Esc 键盘入口
+   79  src/ui/settings.ts          RendererPrefs（haptics、vrSafetyAcknowledged；save.ts 白名单不含这两个字段，故独立 key 持久化）+ 控件值换算纯函数
+  （未修改 src/core/**、src/data/**、src/audio/**、docs/** 其他文件、tests/**、package.json、vite.config.ts、tsconfig*；未新增任何依赖。）
+
+[4] 关键设计
+----------------------------------------------------------------------
+4.1 主循环（src/main.ts）
+  - 启动：new Engine(canvas, true, {antialias, preserveDrawingBuffer:false, stencil:true, powerPreference:'high-performance'}, true)
+    try/catch → 失败时在 #app 显示中文错误页（showFatalError，含原因与排查建议），不白屏；
+    Scene → 相机/Stage → Hud → AudioManager → loadSave()/loadRendererPrefs()/composeSettings() → 音量/静音应用到 AudioManager
+    → Stage(scene, engine, canvas, app) → XrSession(scene) → VrPanel(scene, stage.rig) → Overlays → __emberDebug → goLobby() → 异步 initXrAsync() → requestAnimationFrame。
+  - 每帧：dt = min(0.05, max(0, elapsed))；仅当 phase==='combat' && !paused && !overlays.hasModal() 时
+    gatherInput(dt) → engine.update(dt, input) → 立即 consumeGameEvents(engine.state.events, true)（此时未清空）→ 状态同步。
+    phase 变为 reward 时在同一帧 openReward()；变为 victory/defeat 时 finishRun() 只调用一次 recordRun(save, engine.state) + storeSave(save)（try/catch，失败 toast）。
+    chooseUpgrade(i) 成功后立刻消费其追加事件（heal/rewardChosen）再清房与同步。
+  - 输入：WASD（KeyW/A/S/D，右/前为正）；鼠标 pointer lock 或按住左/右键拖动累加 pendingYaw（0.0022 rad/px × mouseSensitivity，夹 ±1.2），
+    每帧 turn = clamp(pendingYaw/dt, ±16) 后清零；pitch 仅影响相机（±1.1 rad，PITCH_LIMIT）。
+    左键按住=攻击（冷却就绪自动出手），右键按住=格挡/弹反，Shift 按下边沿=skillQueued 一次，Esc 暂停/继续，Digit1-3/Numpad1-3 选卡，
+    标题 Enter 开始、结算 Enter 重开（焦点在按钮/表单控件上时让给原生行为，不重复触发）。失焦/visibilitychange/pointerlock 意外丢失 → 自动暂停（仅 combat/reward）。
+    暂停中不调用 update，恢复时重置 lastFrameTime 防止大 dt。恢复/开局在用户手势内尝试 canvas.requestPointerLock()（catch 失败不影响键盘可玩）。
+  - 房间切换（选卡后/Boss 后）：清空动作边沿（clearActionFlags），block/attack 仅由「当前帧是否仍按住」决定，不存在跨房残留的 block/skill 状态；
+    stage.clearRoomVisuals() 清理旧房间敌人/弹丸/特效网格，换房后首帧按新 roomIndex 重建（无泄漏）。
+  - 语音：首次 pointerdown/keydown 手势调用 audio.resume()；所有按钮点击播放 uiClick（奖励卡由专有 reward 事件处理）；事件→音效映射见下；同帧同名音效去重（Set）避免破音：
+    attack→attack, hit→hit, crit→crit（hit/crit 同帧只播一次），enemyDeath→enemyDeath, playerHit(damage>0)→playerHit,
+    block→block, parry→parry, enemyShoot→enemyShoot, bossPhase→bossPhase, roomClear→roomClear, skill→skill,
+    rewardChosen→reward, heal→pickup, victory→victory, defeat→defeat。预警(enemyWindup)无对应音效，跳过。
+
+4.2 渲染（src/render/**）
+  - 第一人称：rig（TransformNode，x/z 与 rotation.y=yaw）+ 子 FreeCamera（本地 y=1.6、rotation.x=pitch，detachControl 不被默认控制接管）。
+    XR：rig 保持地面原点由 XrSession.syncCamera 同步 xrCamera 世界位姿（见 xr.ts 注释：Babylon 9.XR 的 xrCamera 是 rig 的 view camera，
+    进入时 setTransformationFromNonVRCamera 会把非 VR 相机的世界矩阵复制过去，因此不把桌面 1.6m 叠加到 XR；头显真实高度由 local-floor 提供）。
+  - 不用实时阴影/后处理/GlowLayer；StandardMaterial + emissive；Fog 暗红雾 + ambient + 半球光 + 随房间提升的熔炉点光。
+  - 敌人：EnemyVisualFactory 按 kind 惰性构建模板（PartKit 合并同材质网格），每实例克隆少量网格并挂黄色发光眼/核心；朝向用 state.yaw；
+    windup 地面预警（近战/重砸 3.2m 圆环、投火者/扇形/环形按 pendingAttack 区分颜色与尺寸）、冻结/减速覆霜蓝、灼烧泛琥珀+火星、
+    受击闪白、死亡由 enemyDeath 事件触发缩放爆散；每个敌人一条世界空间 billboard 血条（红底+亮条），Boss 另有顶部 DOM 大血条。
+  - 玩家第一人称：右下剑 + 左手盾弧（普通/格挡霜蓝/弹反琥珀）；攻击由 attack 事件驱动挥砍+弧光；受击/格挡/弹反由事件驱动屏幕边缘染色（damage-flash）。
+    VR 中右/左手控制器节点（inputSource.targetRaySpace 的 grip 网格）挂剑/盾；退出恢复桌面相机上的剑/盾。
+  - 弹丸按 projectile.id 池化复用、数量减少即隐藏；state.effects 以池化网格/DOM 浮字表现并随 ttl/maxTtl 淡出；无每帧 new 网格。
+  - 环境余烬粒子（EmberField）≤80 个，全部程序化几何与 CSS，无外部资源。
+
+4.3 WebXR / PICO 4（代码级实现；无法真机验证）
+  - 支持检测：navigator.xr?.isSessionSupported('immersive-vr')（try/catch）→ btn-enter-vr 可用/禁用+提示；点击不支持时给 toast，不报错。
+  - 初始化：WebXRDefaultExperience.CreateAsync(scene, { disableDefaultUI:true, disablePointerSelection:true, disableTeleportation:true, floorMeshes:[floorMesh] })
+    缓存一次（floorMesh = stage 的 'arena-floor'）；XR 状态观测（onStateChangedObservable）维护 document.body.classList.toggle('xr-active', inXr)、stage 剑盾挂载切换与覆盖层恢复。
+  - 进入会话在用户手势内调用 baseExperience.enterXRAsync('immersive-vr','local-floor')（不 await 任何非手势异步操作）；失败 catch → xr-status + toast 中文原因。
+  - 手柄映射（xr-standard，从 controller.inputSource.handedness 与 motionController.gamepad 读取；无手柄/空值安全跳过；未使用 any）：
+      右手扳机 button 0 按住 → input.attack=true，并用右手瞄准射线在 XZ 投影设置 attackDirX/Z（长度≈0 时不设，让核心用玩家朝向）；
+      左手 squeeze button 1 按住 → input.block=true；
+      任一控制器 button 4（A/X）按下边沿 → input.skill=true 一次；
+      右手摇杆（拇指轴优先 axes[2]，兼容 axes[0]/[1]）|x|>0.55 且带 0.25s 冷却/回中复位 → 边沿触发 engine.setYaw(player.yaw ± snapTurnDeg×π/180)，右拨=右转；
+      button 5（B/Y）→ VR 内暂停/继续（VR 暂停面板「右手扳机继续」同步支持）。
+  - 传送：settings.teleportEnabled 且 VR 中左手摇杆 |y|或|x|>0.4 时显示抛物线视觉+地面落点环（合法霜蓝/非法暗红），最大 8m；
+    合法性逐候选点调用 engine.isWalkable(x,z,0.35)；松开摇杆且合法时执行引擎对外传送（CORE_API 的 VR 传送接口：直接把 state.player.x/z 设为落点坐标并调用 engine.setYaw），
+    随后同步 px/pz 与舞台/相机位置。无合法落点或关闭开关则忽略并隐藏标记。
+  - 震动：仅 prefs.haptics===true 且 XR 会话中，在命中/受击/格挡/弹反等少量事件对相应手柄调用 hapticActuators.pulse（强度≤0.6、时长≤80ms），try/catch，无能力静默跳过；
+    桌面/默认不震动。
+  - VR 内 UI：DynamicTexture + Plane 世界锚定在 rig 前方约 2.2m、高约 1.5m（挂 rig，随 yaw 不随头部 pitch）；内容随 phase 状态驱动：
+    lobby「余烬回廊 / 右手扳机：开始试炼」；combat 顶部小条 HP/层数/敌人数，Boss 时附加窄 Boss 血条；reward 三张横向卡牌（右手射线指向高亮 + 扳机选择，
+    通过 pickCard 射线判定，映射到 overlays.requestRewardPick(i)）；victory/defeat 统计面板「右手扳机再次挑战」；paused「已暂停 / 右手扳机继续」。
+    重绘做脏检查 + ≤5Hz 限频；桌面不显示。VR lobby/reward/result/pause 中右手扳机边沿按 phase 分发，不当作攻击；仅 combat 中扳机才置 input.attack。
+  - 安全提示：首次点「进入 VR」且 prefs.vrSafetyAcknowledged!==true 时先弹 #screen-vr-safety（2m×2m 安全区/清除障碍/短时体验不适即停）；
+    确认 → 持久化 true → 继续进入 VR；取消 → 不进入。
+
+4.4 DOM 契约（全部落地，非激活覆盖层用 hidden 属性）
+  - 根：#app[data-testid=app]、canvas#game-canvas[data-testid=game-canvas]、#hud[data-testid=hud]、#crosshair[data-testid=crosshair]。
+  - HUD：hp-fill, hp-text, dash-fill, dash-text, room-label, enemy-count, score-value, upgrade-list（.upgrade-chip[data-upgrade-id]）,
+    boss-bar-wrap(hidden 非 Boss)+boss-fill+boss-name+boss-hp-text, hint-bar, damage-flash, perf-mini。
+  - 标题 screen-title：btn-start / btn-enter-vr / btn-title-settings / xr-status / title-record / 副标题与操作提示。
+  - 暂停 screen-pause：btn-resume / btn-pause-settings / btn-perf-toggle(aria-pressed) / btn-abandon（文案「放弃本局并返回大厅」）。
+  - 奖励 screen-reward：reward-title「选择余烬祝福」、reward-cards 内 .reward-card reward-card-0|1|2（button，data-upgrade-id、data-rarity，
+    显示名称/流派/稀有度标签/层数→下一层/效果说明/快捷键数字），底部 1/2/3 提示。
+  - 设置 screen-settings：set-volume(0–100) + set-volume-value、set-mouse-sensitivity(0.4–3.0 step 0.1) + set-mouse-sensitivity-value、
+    set-snap-turn(30/45)、set-teleport-enabled、set-haptics、set-muted、btn-settings-close；标题与暂停共用，关闭后回到打开处并正确回复焦点。
+  - VR 安全 screen-vr-safety：btn-vr-safety-confirm / btn-vr-safety-cancel。
+  - 结算 screen-result：result-eyebrow / result-title / result-subtitle / result-time(mm:ss) / result-room / result-kills / result-score /
+    result-upgrades / result-seed / result-best / btn-retry / btn-back-lobby。
+  - 性能 perf-panel(hidden 初始)：perf-mode / perf-fps / perf-frame / perf-draw / perf-meshes；toast（aria-live=polite，自动消隐）。
+  - src 中 q('...') 引用的 64 个 testid 全部存在于 index.html；另有 app / game-canvas / crosshair / hint-bar / reward-title 共 5 个只由静态骨架/验收直接使用。
+
+4.5 window.__emberDebug（src/main.ts 内 declare global 自定义 EmberDebugApi 类型，无 any）
+  - 始终可用：snapshot() → { phase, roomIndex, hp, maxHp, rewardOptions: string[], enemies, score(=state.stats.embers), seed(string), x, z, yaw,
+    upgrades: Record<string,number>, fps, paused, isXR }；大厅时为 {phase:'lobby', hp/maxHp 0, seed: URL seed 或 '', x/z/yaw 为大厅相机位姿, ...}。
+  - 仅 ?debug=1（或 debug=true）额外暴露：killAll(): boolean（仅 combat 调用 engine.debugKillAllEnemies()）、setHp(hp): boolean（engine.debugSetPlayerHp）、
+    skipToRoom(index): boolean（0..totalRooms-1 且 combat 时调用 engine.debugSkipToRoom，并立即清理旧房舞台/同步新房）、
+    invincible(enabled): boolean（engine.debugSetInvincible(enabled===true)）。全部只调用核心公开调试 API，不直接改核心数据。
+
+[5] 与 core 的集成备注 / 已知限制
+----------------------------------------------------------------------
+- 未发现 core 缺口；CORE_API 与 src/core 实际代码一致处按 CORE_API 执行（input.turn 为 yaw 角速度、按住 attack 冷却自动出手、chooseUpgrade 回复 15% 并进入下一房、
+  parry 硬直等）。VR 传送按 CORE_API 的 VR 接口（state.player.x/z + engine.setYaw）实现，未改 core。
+- save.ts 的 Settings 白名单不含 haptics 与 vrSafetyAcknowledged：为不改 core，这两个渲染端偏好独立持久化在 localStorage['ember-corridor.renderer-prefs.v1']，
+  其余（volume/mouseSensitivity/snapTurnDeg/teleportEnabled/muted）走 updateSettings + storeSave；UI 合并为 AppSettings。
+- 性能面板「绘制」：Babylon 9.40.0 没有公开 draw call 计数，回退显示合并后场景网格数（以 meshes / 网格 标注），不冒充 draw call。
+- 音效：AudioManager 的调用与手势 resume/音量/静音映射已接线并在冒烟中无报错通过，但无头环境不能人耳验证实际发声与混音效果。
+- 真机 VR 全部未验证（本机没有 PICO 4 头显）：WebXR 分支仅做类型检查/构建通过 + 桌面不支持路径实测（按钮、toast、xr-status）；以下需真机确认：
+  进入/退出会话、local-floor 与相机同步（rig 不叠加桌面 1.6m 的假设）、右手扳机攻击方向、左手 squeeze 格挡、A/X 技能、B 暂停、
+  右手摇杆瞬转方向与冷却、左手摇杆传送预览/落点/传送后位置、手柄震动、VR 世界面板的三卡射线选择与 5Hz 重绘、PICO Browser 下 HTTPS/性能（目标 72FPS 未在真机测）。
+- 冒烟为 SwiftShader 软件光栅，FPS 13–21 不代表真机；真实帧率、手势手感、长时间稳定性未测。
+- 桌面高 DPI 硬件缩放、WebGL 上下文丢失恢复提示、无 WebGL 错误页均有代码路径但未逐一在冒烟中注入验证（错误页仅在首轮 boot 失败时真实显示过）。
+- 未新增依赖；未触碰其他子代理写范围；docs 下仅新增本证据文件。
+- 冒烟用临时脚本与截图位于 C:\Users\Administrator\AppData\Local\Temp\ember-smoke\（不在仓库内，可随时重跑 smoke.mjs；需先启动 preview 4173）。
+
+[6] 复现命令
+----------------------------------------------------------------------
+  cd /d E:\deepseek\ember-corridor
+  cmd.exe /d /c "pnpm typecheck"
+  cmd.exe /d /c "pnpm test"
+  cmd.exe /d /c "pnpm build"
+  cmd.exe /d /c "pnpm exec vite preview --port 4173 --strictPort --host 127.0.0.1"   （另开一窗）
+  node C:\Users\Administrator\AppData\Local\Temp\ember-smoke\smoke.mjs               （Edge headless，约 29s；跑完关闭 preview）
+
+[7] 冒烟完整逐项日志（smoke-log.txt）
+----------------------------------------------------------------------
+lobby snapshot: {"phase":"lobby","roomIndex":0,"hp":0,"maxHp":0,"rewardOptions":[],"enemies":0,"score":0,"seed":"42","x":0,"z":6.2,"yaw":3.141592653589793,"upgrades":{},"fps":22.5,"paused":false,"isXR":false}
+PASS lobby phase
+PASS lobby seed 42
+PASS lobby fps > 0 | 22.5
+PASS title visible
+PASS title hidden when not needed
+PASS hud hidden in lobby
+PASS title text 余烬回廊 + EMBER CORRIDOR
+PASS btn-start label | 开始试炼
+PASS btn-enter-vr label | 进入 VR（当前设备不支持）
+xr-status: 当前设备未检测到 VR（桌面预览模式）
+PASS xr-status desktop wording | 当前设备未检测到 VR（桌面预览模式）
+PASS canvas present with WebGL | {"ok":true,"w":1280,"h":720,"cw":1280,"ch":720}
+PASS no fatal screen
+SHOT 01-title-1280.png
+combat snapshot: {"phase":"combat","roomIndex":0,"hp":100,"maxHp":100,"rewardOptions":[],"enemies":2,"score":0,"seed":"42","x":0,"z":6,"yaw":3.141592653589793,"upgrades":{"ember_edge":0,"ember_nova":0,"ember_heart":0,"ember_brand":0,"frost_touch":0,"frost_armor":0,"frost_burst":0,"frost_prison":0,"gale_feather":0,"gale_crit":0,"gale_echo":0,"gale_dance":0},"fps":7.9,"paused":false,"isXR":false}
+PASS combat phase after start
+PASS hud visible
+PASS title hidden in combat
+PASS room-label 第 1 / 7 层 + name | 第 1 / 7 层 · 余烬前厅
+PASS hp-text 100 / 100 | 100 / 100
+PASS enemy-count > 0 | 敌人 2
+PASS crosshair visible
+SHOT 02-combat-1280.png
+PASS W moves player | {"moved":1.61,"from":[0,6],"to":[0.19082978051778804,4.40463522475187]}
+PASS mouse look changes yaw (drag fallback or pointer lock) | {"yawBefore":3.141592653589793,"yawAfter":-1.8567926535897916}
+PASS no fatal after input
+pointerLockElement after first click: true
+PASS killAll returns true in combat | true
+reward snapshot: {"phase":"reward","roomIndex":0,"hp":91,"maxHp":100,"rewardOptions":["frost_prison","ember_brand","frost_armor"],"enemies":0,"score":20,"seed":"42","x":0.19082978051778804,"z":4.40463522475187,"yaw":-1.8567926535897916,"upgrades":{"ember_edge":0,"ember_nova":0,"ember_heart":0,"ember_brand":0,"frost_touch":0,"frost_armor":0,"frost_burst":0,"frost_prison":0,"gale_feather":0,"gale_crit":0,"gale_echo":0,"gale_dance":0},"fps":12.7,"paused":false,"isXR":false}
+PASS reward phase with 3 options | ["frost_prison","ember_brand","frost_armor"]
+PASS screen-reward visible
+PASS reward title 选择余烬祝福 | 选择余烬祝福
+cards: [{"testid":"reward-card-0","upgrade":"frost_prison","rarity":"epic","tag":"BUTTON","type":"button","text":"史诗霜蚀流派永冻Lv.0 → Lv.1每累计 4 次攻击命中（2 层时 3 次）冻结目标 1.2 秒（Boss 0.6 秒），计数跨敌人累计，触发后清零。1","h":248},{"testid":"reward-card-1","upgrade":"ember_brand","rarity":"epic","tag":"BUTTON","type":"button","text":"史诗余烬流派烙印Lv.0 → Lv.1对处于灼烧状态的敌人伤害 +20%×层数。2","h":248},{"testid":"reward-card-2","upgrade":"frost_armor","rarity":"common","tag":"BUTTON","type":"button","text":"普通霜蚀流派霜甲Lv.0 → Lv.1格挡减伤 +25%×层数（与基础 70% 加法叠加，上限 95%）。3","h":248}]
+PASS 3 reward cards as buttons
+PASS cards have data-upgrade-id/rarity
+PASS cards match snapshot rewardOptions order | {"cards":["frost_prison","ember_brand","frost_armor"],"opts":["frost_prison","ember_brand","frost_armor"]}
+PASS cards show stacks arrow | ["史诗霜蚀流派永冻Lv.0 → Lv.1每累计 4 次攻击命中（2 层时 3 次）冻结目标 1.2 秒（Boss 0.6 秒），计数跨敌人累计，触发后清零。1","史诗余烬流派烙印Lv.0 → Lv.1对处于灼烧状态的敌人伤害 +20%×层数。2","普通霜蚀流派霜甲Lv.0 → Lv.1格挡减伤 +25%×层数（与基础 70% 加法叠加，上限 95%）。3"]
+SHOT 03-reward-1280.png
+after reward snapshot: {"phase":"combat","roomIndex":1,"hp":100,"maxHp":100,"rewardOptions":[],"enemies":3,"score":20,"seed":"42","x":0,"z":6,"yaw":3.141592653589793,"upgrades":{"ember_edge":0,"ember_nova":0,"ember_heart":0,"ember_brand":0,"frost_touch":0,"frost_armor":0,"frost_burst":0,"frost_prison":1,"gale_feather":0,"gale_crit":0,"gale_echo":0,"gale_dance":0},"fps":24.1,"paused":false,"isXR":false}
+PASS picked reward -> next room combat | {"roomIndex":1,"enemies":3}
+PASS reward screen hidden
+chips: [{"id":"frost_prison","text":"永冻 ×1"}]
+PASS upgrade chip present for picked upgrade | {"pickedId":"frost_prison","chipInfo":[{"id":"frost_prison","text":"永冻 ×1"}]}
+PASS snapshot.upgrades has picked upgrade | {"ember_edge":0,"ember_nova":0,"ember_heart":0,"ember_brand":0,"frost_touch":0,"frost_armor":0,"frost_burst":0,"frost_prison":1,"gale_feather":0,"gale_crit":0,"gale_echo":0,"gale_dance":0}
+PASS room-label updated to 第 2 / 7 层 | 第 2 / 7 层 · 灰烬回廊
+PASS skipToRoom(6) returns true | true
+boss snapshot: {"phase":"combat","roomIndex":6,"hp":100,"maxHp":100,"rewardOptions":[],"enemies":1,"score":20,"seed":"42","x":0,"z":6,"yaw":3.141592653589793,"upgrades":{"ember_edge":0,"ember_nova":0,"ember_heart":0,"ember_brand":0,"frost_touch":0,"frost_armor":0,"frost_burst":0,"frost_prison":1,"gale_feather":0,"gale_crit":0,"gale_echo":0,"gale_dance":0},"fps":19.2,"paused":false,"isXR":false}
+PASS boss room 6 with enemy | {"roomIndex":6,"enemies":1}
+PASS boss-bar-wrap visible
+PASS boss-name 熔炉典狱长 | 熔炉典狱长
+PASS room-label 第 7 / 7 层 熔炉王座 | 第 7 / 7 层 · 熔炉王座
+PASS boss-fill has width | 100%
+SHOT 04-boss-1280.png
+PASS killAll in boss room returns true | true
+victory snapshot: {"phase":"victory","roomIndex":6,"hp":100,"maxHp":100,"rewardOptions":[],"enemies":0,"score":120,"seed":"42","x":0,"z":6,"yaw":3.141592653589793,"upgrades":{"ember_edge":0,"ember_nova":0,"ember_heart":0,"ember_brand":0,"frost_touch":0,"frost_armor":0,"frost_burst":0,"frost_prison":1,"gale_feather":0,"gale_crit":0,"gale_echo":0,"gale_dance":0},"fps":11.6,"paused":false,"isXR":false}
+PASS victory phase
+PASS screen-result visible
+PASS result-title 胜利 | 胜利
+PASS result-time mm:ss | 00:03
+result fields: {"time":"00:03","room":"第 7 / 7 层","kills":"3","score":"120","upgrades":"永冻 ×1","seed":"42","subtitle":"熔炉典狱长已被击败，回廊的余烬重归寂静。"}
+PASS result-kills >= 1 | 3
+PASS result-room mentions 7 | 第 7 / 7 层
+PASS result-seed mentions 42 | 42
+PASS result-score numeric | 120
+PASS boss-bar hidden after victory
+SHOT 05-result-victory-1280.png
+save after victory: {"runs":1,"victories":1,"bestRoom":6,"bestFloor":7,"lastSeed":"42","settings":{"snapTurnDeg":45,"teleportEnabled":true,"muted":false,"volume":0.8,"mouseSensitivity":1}}
+PASS save runs=1 victories=1 bestRoom=6 | {"runs":1,"victories":1,"bestRoom":6}
+retry snapshot: {"phase":"combat","roomIndex":0,"hp":100,"maxHp":100,"rewardOptions":[],"enemies":2,"score":0,"seed":"43","x":0,"z":6,"yaw":3.141592653589793,"upgrades":{"ember_edge":0,"ember_nova":0,"ember_heart":0,"ember_brand":0,"frost_touch":0,"frost_armor":0,"frost_burst":0,"frost_prison":0,"gale_feather":0,"gale_crit":0,"gale_echo":0,"gale_dance":0},"fps":16.6,"paused":false,"isXR":false}
+PASS retry starts new run at room 0, hp 100
+PASS retry uses next seed (43) | 43
+PASS result screen hidden after retry
+PASS Esc pauses combat | true
+PASS screen-pause visible
+PASS perf-panel visible after toggle
+perf: {"fps":"13","frame":"75.8 ms","draw":"21 meshes","meshes":"21 网格 · 0 弹丸","mode":"桌面"}
+PASS perf-fps has number | 13
+PASS perf-frame has number | 75.8 ms
+PASS perf-draw non-empty | 21 meshes
+SHOT 06-pause-perf-1280.png
+PASS Esc resumes combat | false
+PASS perf-panel still visible in combat
+PASS P hides perf-panel
+PASS F3 shows perf-panel
+PASS settings open from pause
+settings values shown: {"vol":"30%","sens":"2.0×"}
+PASS set-volume-value shows 30 | 30%
+PASS set-mouse-sensitivity-value shows 2.0 | 2.0×
+settings persisted in save: {"snapTurnDeg":30,"teleportEnabled":true,"muted":true,"volume":0.3,"mouseSensitivity":2}
+PASS save.settings updated | {"snapTurnDeg":30,"teleportEnabled":true,"muted":true,"volume":0.3,"mouseSensitivity":2}
+renderer prefs: {"haptics":true,"vrSafetyAcknowledged":false}
+PASS renderer prefs haptics persisted
+PASS Enter on focused close button closes settings, keeps pause | {"paused":true}
+PASS resume button resumes | false
+PASS pause screen hidden after resume
+SHOT 07-combat-after-settings-1280.png
+PASS setHp(0) returns true | true
+PASS defeat phase reached via setHp(0) | {"phase":"defeat","roomIndex":0,"hp":0,"maxHp":100,"rewardOptions":[],"enemies":2,"score":0,"seed":"43","x":0,"z":6,"yaw":3.141592653589793,"upgrades":{"ember_edge":0,"ember_nova":0,"ember_heart":0,"ember_brand":0,"frost_touch":0,"frost_armor":0,"frost_burst":0,"frost_prison":0,"gale_feather":0,"gale_crit":0,"gale_echo":0,"gale_dance":0},"fps":15.3,"paused":false,"isXR":false}
+PASS defeat result screen visible
+PASS result-title 失败 | 失败
+PASS defeat result-seed 43 | 43
+SHOT 08-result-defeat-1280.png
+save after defeat: {"runs":2,"victories":1,"bestRoom":6,"bestFloor":7,"lastSeed":"43"}
+PASS save runs=2 victories=1 | {"runs":2,"victories":1}
+PASS back to lobby shows title
+PASS lobby snapshot seed reflects last run | 43
+SHOT 09-lobby-return-1280.png
+activeElement on title: btn-start
+PASS Enter on title starts a run | {"phase":"combat","roomIndex":0,"hp":100,"maxHp":100,"rewardOptions":[],"enemies":2,"score":0,"seed":"44","x":0,"z":6,"yaw":3.141592653589793,"upgrades":{"ember_edge":0,"ember_nova":0,"ember_heart":0,"ember_brand":0,"frost_touch":0,"frost_armor":0,"frost_burst":0,"frost_prison":0,"gale_feather":0,"gale_crit":0,"gale_echo":0,"gale_dance":0},"fps":27.5,"paused":false,"isXR":false}
+SHOT 10-combat-enter-start-1280.png
+PASS abandon returns to lobby
+after btn-enter-vr: toastVisible=true toast="当前设备未检测到 VR（桌面预览模式）。连接 PICO 4 并通过 HTTPS / PICO Browser 访问后可进入 VR。" xr-status="当前设备未检测到 VR（桌面预览模式）" phase=lobby
+PASS enter-vr on unsupported device shows toast & stays lobby
+SHOT 11-lobby-xr-toast-1280.png
+PASS save persisted across reload (runs=2, victories=1, lastSeed=43; abandoned run not recorded) | {"runs":2,"victories":1,"lastSeed":"43"}
+PASS settings open from title
+settings after reload: {"vol":"30","sens":"2","snap":"30","tele":true,"hap":true,"mut":true,"volLabel":"30%"}
+PASS settings restored after reload | {"vol":"30","sens":"2","snap":"30","tele":true,"hap":true,"mut":true,"volLabel":"30%"}
+SHOT 12-settings-1280.png
+PASS settings closed back to title
+mobile layout: {"scrollW":390,"innerW":390,"scrollH":844,"innerH":844,"startRect":{"x":22,"y":381,"w":346,"h":56},"buttons":[{"id":"btn-start","h":56,"w":346,"visible":true},{"id":"btn-enter-vr","h":48,"w":168,"visible":true},{"id":"btn-title-settings","h":48,"w":168,"visible":true}]}
+PASS mobile: no horizontal overflow | {"scrollW":390,"innerW":390}
+PASS mobile: all title buttons >= 40px tall and inside viewport | [{"id":"btn-start","h":56,"w":346,"visible":true},{"id":"btn-enter-vr","h":48,"w":168,"visible":true},{"id":"btn-title-settings","h":48,"w":168,"visible":true}]
+PASS mobile: canvas resized
+SHOT 13-title-390x844.png
+SHOT 14-combat-390x844.png
+mobile hud: {"scrollW":390,"innerW":390,"crosshair":{"x":182,"y":409,"w":26,"h":26},"hpFill":{"x":48,"y":14,"w":260,"h":11},"room":"第 1 / 7 层 · 余烬前厅","hpText":"100 / 100"}
+PASS mobile combat: no horizontal overflow & HUD present | {"scrollW":390,"innerW":390,"crosshair":{"x":182,"y":409,"w":26,"h":26},"hpFill":{"x":48,"y":14,"w":260,"h":11},"room":"第 1 / 7 层 · 余烬前厅","hpText":"100 / 100"}
+PASS no page errors | []
+PASS no console errors | []
+SUMMARY pass=94 fail=0 failures=[]
+pageErrors=[]
+consoleErrors=[]

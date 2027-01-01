@@ -1,0 +1,1227 @@
+{
+  "launch": {
+    "executablePath": "C:\\Program Files (x86)\\Microsoft\\EdgeCore\\159.0.4402.72\\msedge.exe",
+    "puppeteerCore": "E:\\deepseek\\konbini-verify\\node_modules\\puppeteer-core",
+    "headless": true,
+    "viewport": "1440x900 (desktop) / 390x844 (mobile)"
+  },
+  "startedAt": "2027-01-01T07:15:15.203Z",
+  "baseUrl": "http://127.0.0.1:4199",
+  "finishedAt": "2027-01-01T07:16:54.244Z",
+  "durationMs": 99041,
+  "browserVersion": "Edg/159.0.4402.72",
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+  "softwareRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "softwareFps": {
+    "snapshotFps": 4.1,
+    "rafFps": 4.4,
+    "hp": 100,
+    "engine": "Edge headless + SwiftShader (software)",
+    "caveat": "仅烟雾测试，不代表 PICO 4 或硬件浏览器帧率"
+  },
+  "viewportDesktop": "1440x900",
+  "viewportMobile": "390x844",
+  "saveKey": "ember-corridor.save.v1",
+  "rendererPrefsKey": "ember-corridor.renderer-prefs.v1",
+  "results": [
+    {
+      "id": "S1.1",
+      "name": "debug 页面启动 / canvas 与标题层可见 / snapshot 可读",
+      "pass": true,
+      "detail": {
+        "snapshot": {
+          "phase": "lobby",
+          "roomIndex": 0,
+          "hp": 0,
+          "maxHp": 0,
+          "rewardOptions": [],
+          "enemies": 0,
+          "score": 0,
+          "seed": "777",
+          "x": 0,
+          "z": 6.2,
+          "yaw": 3.141592653589793,
+          "upgrades": {},
+          "fps": 3.3,
+          "paused": false,
+          "isXR": false
+        },
+        "dom": {
+          "canvas": {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 900,
+            "pixelW": 1440,
+            "pixelH": 900
+          },
+          "titleVisible": true,
+          "titleText": "余烬回廊",
+          "apiTypes": {
+            "killAll": "function",
+            "setHp": "function",
+            "skipToRoom": "function",
+            "invincible": "function",
+            "snapshot": "function"
+          }
+        },
+        "canvasBox": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900,
+          "cx": 720,
+          "cy": 450
+        }
+      }
+    },
+    {
+      "id": "S1.2",
+      "name": "标题截图 01-title.png",
+      "pass": true,
+      "detail": "docs/acceptance/screenshots/01-title.png"
+    },
+    {
+      "id": "S1.3",
+      "name": "无 debug 参数 ?seed=777：snapshot 可读，修改 API 不存在/无效",
+      "pass": true,
+      "detail": {
+        "snapshotPhase": "lobby",
+        "apiTypes": {
+          "killAll": "undefined",
+          "setHp": "undefined",
+          "skipToRoom": "undefined",
+          "invincible": "undefined"
+        },
+        "functionsPresent": [],
+        "calls": {}
+      }
+    },
+    {
+      "id": "S2.1",
+      "name": "真实点击 btn-start 进入 combat (roomIndex 0, enemies 2)",
+      "pass": true,
+      "detail": {
+        "phase": "combat",
+        "roomIndex": 0,
+        "enemies": 2,
+        "hp": 100,
+        "seed": "777",
+        "paused": false
+      }
+    },
+    {
+      "id": "S2.2",
+      "name": "HUD hp-text / room-label 可见且合理",
+      "pass": true,
+      "detail": {
+        "hpText": "100 / 100",
+        "roomLabel": "第 1 / 7 层 · 余烬前厅",
+        "enemyText": "敌人 2"
+      }
+    },
+    {
+      "id": "S2.3",
+      "name": "真实开启 debug invincible(true)（仅用于站桩输入测试）",
+      "pass": true,
+      "detail": {
+        "invincibleReturn": true,
+        "phase": "combat",
+        "hp": 100,
+        "maxHp": 100
+      }
+    },
+    {
+      "id": "S2.4",
+      "name": "记录 SwiftShader 软件渲染 FPS（仅烟雾测试）",
+      "pass": true,
+      "detail": {
+        "snapshotFps": 4.1,
+        "rafFps": 4.4,
+        "hp": 100,
+        "engine": "Edge headless + SwiftShader (software)",
+        "caveat": "仅烟雾测试，不代表 PICO 4 或硬件浏览器帧率"
+      }
+    },
+    {
+      "id": "S3.1",
+      "name": "真实按住 KeyW 约 0.8s：位移 > 0.3m",
+      "pass": true,
+      "detail": {
+        "from": {
+          "x": 0,
+          "z": 6
+        },
+        "to": {
+          "x": 0,
+          "z": 5.37
+        },
+        "deltaMeters": 0.63,
+        "paused": false
+      }
+    },
+    {
+      "id": "S3.2",
+      "name": "真实按住 KeyA 约 0.8s：位移 > 0.3m",
+      "pass": true,
+      "detail": {
+        "from": {
+          "x": 0,
+          "z": 5.37
+        },
+        "to": {
+          "x": 0.63,
+          "z": 5.37
+        },
+        "deltaMeters": 0.63,
+        "paused": false
+      }
+    },
+    {
+      "id": "S3.3",
+      "name": "真实 Shift 冲刺：HUD/位移与无新增页面错误",
+      "pass": true,
+      "detail": {
+        "movedMeters": 0.6,
+        "dashBefore": {
+          "width": "238.031px",
+          "text": "就绪"
+        },
+        "dashAfter": {
+          "width": "4.03125px",
+          "text": "5.9s"
+        },
+        "newPageErrors": 0
+      }
+    },
+    {
+      "id": "S3.4",
+      "name": "真实右键格挡：无页面错误，状态保持战斗",
+      "pass": true,
+      "detail": {
+        "blockBefore": {
+          "className": "crosshair",
+          "style": null,
+          "data": {
+            "testid": "crosshair"
+          }
+        },
+        "blockDuring": {
+          "className": "crosshair",
+          "style": null,
+          "data": {
+            "testid": "crosshair"
+          }
+        },
+        "pausedDuring": false,
+        "hpDuring": 100,
+        "newPageErrors": 0
+      }
+    },
+    {
+      "id": "S3.5",
+      "name": "真实鼠标视角：点击 canvas 尝试 pointer lock，失败则拖动",
+      "pass": true,
+      "detail": {
+        "pointerLockAcquired": true,
+        "method": "pointerlock-relative-move",
+        "yawBefore": -1.949,
+        "yawAfter": -1.377,
+        "yawDelta": 0.572,
+        "pausedAfter": false,
+        "note": "headless Edge accepted real pointer lock"
+      }
+    },
+    {
+      "id": "S3.6",
+      "name": "真实按住左键连续攻击 5–8s：击杀至少 1 个敌人，截图 03-fight.png",
+      "pass": true,
+      "detail": {
+        "heldMs": 7400,
+        "enemiesBefore": 2,
+        "enemiesAfter": 1,
+        "phaseAfter": "combat",
+        "finalPhase": "combat",
+        "finalEnemies": 1,
+        "scoreBefore": 0,
+        "scoreAfter": 10,
+        "pausedAfter": false,
+        "newPageErrors": 0,
+        "shotTaken": true
+      }
+    },
+    {
+      "id": "S3.7",
+      "name": "真实按 Q 释放剑气：HUD 进入冷却或敌人被击杀（剑气成功生效），截图 03b-sword-qi.png",
+      "pass": true,
+      "detail": {
+        "phaseBefore": "combat",
+        "enemiesBefore": 1,
+        "enemiesAfter": 0,
+        "scoreBefore": 10,
+        "scoreAfter": 20,
+        "qiBefore": {
+          "text": "就绪",
+          "width": 238.031,
+          "wrapWidth": 240.031,
+          "rowVisible": true
+        },
+        "qiAfter": {
+          "text": "6.0s",
+          "width": 0,
+          "wrapWidth": 240.031,
+          "rowVisible": true
+        },
+        "cooldownStarted": false,
+        "damageOrKill": true,
+        "newPageErrors": 0,
+        "shot": "docs/acceptance/screenshots/03b-sword-qi.png"
+      }
+    },
+    {
+      "id": "S4.1",
+      "name": "清房 → reward 面：生成 3 张不重复奖励卡，名称/稀有度/层数可读",
+      "pass": true,
+      "detail": {
+        "phase": "reward",
+        "roomIndex": 0,
+        "enemies": 0,
+        "cards": [
+          {
+            "testid": "reward-card-0",
+            "upgradeId": "gale_feather",
+            "rarity": "common",
+            "rarityText": "普通",
+            "name": "疾风羽",
+            "stacks": "Lv.0 → Lv.1"
+          },
+          {
+            "testid": "reward-card-1",
+            "upgradeId": "frost_touch",
+            "rarity": "common",
+            "rarityText": "普通",
+            "name": "霜触",
+            "stacks": "Lv.0 → Lv.1"
+          },
+          {
+            "testid": "reward-card-2",
+            "upgradeId": "frost_armor",
+            "rarity": "common",
+            "rarityText": "普通",
+            "name": "霜甲",
+            "stacks": "Lv.0 → Lv.1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "S4.2",
+      "name": "奖励截图 04-reward.png",
+      "pass": true,
+      "detail": "docs/acceptance/screenshots/04-reward.png"
+    },
+    {
+      "id": "S4.3",
+      "name": "真实点击奖励卡 0 → roomIndex 1 / combat / chip 数 1 且 id 匹配",
+      "pass": true,
+      "detail": {
+        "selectedUpgradeId": "gale_feather",
+        "phase": "combat",
+        "roomIndex": 1,
+        "enemies": 3,
+        "hp": 100,
+        "paused": false,
+        "chips": [
+          {
+            "id": "gale_feather",
+            "text": "疾风羽 ×1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "S5.1",
+      "name": "roomIndex 1 清房→奖励(3卡/敌0)→真实点击卡1→roomIndex 2",
+      "pass": true,
+      "detail": {
+        "clearedRoom": 1,
+        "rewardCards": [
+          {
+            "id": "frost_armor",
+            "name": "霜甲",
+            "rarity": "普通",
+            "stacks": "Lv.0 → Lv.1"
+          },
+          {
+            "id": "ember_nova",
+            "name": "余烬新星",
+            "rarity": "稀有",
+            "stacks": "Lv.0 → Lv.1"
+          },
+          {
+            "id": "gale_dance",
+            "name": "风舞",
+            "rarity": "史诗",
+            "stacks": "Lv.0 → Lv.1"
+          }
+        ],
+        "selected": {
+          "id": "ember_nova",
+          "name": "余烬新星",
+          "by": "click reward-card-1"
+        },
+        "rewardEnemies": 0,
+        "nextRoom": 2,
+        "nextPhase": "combat",
+        "enemiesAfterPick": 3,
+        "hpBefore": 100,
+        "hpAfter": 100,
+        "maxHp": 100,
+        "chips": [
+          "ember_nova",
+          "gale_feather"
+        ]
+      }
+    },
+    {
+      "id": "S5.2",
+      "name": "roomIndex 2 清房→奖励(3卡/敌0)→真实按 Digit1→roomIndex 3",
+      "pass": true,
+      "detail": {
+        "clearedRoom": 2,
+        "rewardCards": [
+          {
+            "id": "gale_echo",
+            "name": "回响",
+            "rarity": "稀有",
+            "stacks": "Lv.0 → Lv.1"
+          },
+          {
+            "id": "ember_brand",
+            "name": "烙印",
+            "rarity": "史诗",
+            "stacks": "Lv.0 → Lv.1"
+          },
+          {
+            "id": "ember_heart",
+            "name": "熔火之心",
+            "rarity": "稀有",
+            "stacks": "Lv.0 → Lv.1"
+          }
+        ],
+        "selected": {
+          "id": "gale_echo",
+          "name": "回响",
+          "by": "keyboard Digit1"
+        },
+        "rewardEnemies": 0,
+        "nextRoom": 3,
+        "nextPhase": "combat",
+        "enemiesAfterPick": 4,
+        "hpBefore": 100,
+        "hpAfter": 100,
+        "maxHp": 100,
+        "chips": [
+          "ember_nova",
+          "gale_feather",
+          "gale_echo"
+        ]
+      }
+    },
+    {
+      "id": "S5.3",
+      "name": "roomIndex 3 清房→奖励(3卡/敌0)→真实点击卡2→roomIndex 4",
+      "pass": true,
+      "detail": {
+        "clearedRoom": 3,
+        "rewardCards": [
+          {
+            "id": "gale_echo",
+            "name": "回响",
+            "rarity": "稀有",
+            "stacks": "Lv.1 → Lv.2"
+          },
+          {
+            "id": "ember_edge",
+            "name": "烬刃",
+            "rarity": "普通",
+            "stacks": "Lv.0 → Lv.1"
+          },
+          {
+            "id": "frost_touch",
+            "name": "霜触",
+            "rarity": "普通",
+            "stacks": "Lv.0 → Lv.1"
+          }
+        ],
+        "selected": {
+          "id": "frost_touch",
+          "name": "霜触",
+          "by": "click reward-card-2"
+        },
+        "rewardEnemies": 0,
+        "nextRoom": 4,
+        "nextPhase": "combat",
+        "enemiesAfterPick": 4,
+        "hpBefore": 100,
+        "hpAfter": 100,
+        "maxHp": 100,
+        "chips": [
+          "ember_nova",
+          "frost_touch",
+          "gale_feather",
+          "gale_echo"
+        ]
+      }
+    },
+    {
+      "id": "S5.4",
+      "name": "roomIndex 4 清房→奖励(3卡/敌0)→真实点击卡0→roomIndex 5",
+      "pass": true,
+      "detail": {
+        "clearedRoom": 4,
+        "rewardCards": [
+          {
+            "id": "gale_dance",
+            "name": "风舞",
+            "rarity": "史诗",
+            "stacks": "Lv.0 → Lv.1"
+          },
+          {
+            "id": "ember_nova",
+            "name": "余烬新星",
+            "rarity": "稀有",
+            "stacks": "Lv.1 → Lv.2"
+          },
+          {
+            "id": "frost_prison",
+            "name": "永冻",
+            "rarity": "史诗",
+            "stacks": "Lv.0 → Lv.1"
+          }
+        ],
+        "selected": {
+          "id": "gale_dance",
+          "name": "风舞",
+          "by": "click reward-card-0"
+        },
+        "rewardEnemies": 0,
+        "nextRoom": 5,
+        "nextPhase": "combat",
+        "enemiesAfterPick": 5,
+        "hpBefore": 100,
+        "hpAfter": 100,
+        "maxHp": 100,
+        "chips": [
+          "ember_nova",
+          "frost_touch",
+          "gale_feather",
+          "gale_echo",
+          "gale_dance"
+        ]
+      }
+    },
+    {
+      "id": "S5.5",
+      "name": "roomIndex 5 清房→奖励(3卡/敌0)→真实点击卡1→roomIndex 6",
+      "pass": true,
+      "detail": {
+        "clearedRoom": 5,
+        "rewardCards": [
+          {
+            "id": "gale_feather",
+            "name": "疾风羽",
+            "rarity": "普通",
+            "stacks": "Lv.1 → Lv.2"
+          },
+          {
+            "id": "frost_touch",
+            "name": "霜触",
+            "rarity": "普通",
+            "stacks": "Lv.1 → Lv.2"
+          },
+          {
+            "id": "ember_heart",
+            "name": "熔火之心",
+            "rarity": "稀有",
+            "stacks": "Lv.0 → Lv.1"
+          }
+        ],
+        "selected": {
+          "id": "frost_touch",
+          "name": "霜触",
+          "by": "click reward-card-1"
+        },
+        "rewardEnemies": 0,
+        "nextRoom": 6,
+        "nextPhase": "combat",
+        "enemiesAfterPick": 1,
+        "hpBefore": 100,
+        "hpAfter": 100,
+        "maxHp": 100,
+        "chips": [
+          "ember_nova",
+          "frost_touch",
+          "gale_feather",
+          "gale_echo",
+          "gale_dance"
+        ]
+      }
+    },
+    {
+      "id": "S5.boss",
+      "name": "第 6 次选卡后进入 roomIndex 6 Boss 房：1 敌人 / boss-bar-wrap / 熔炉王座 / 第 7 / 7 层 / 05-boss.png",
+      "pass": true,
+      "detail": {
+        "phase": "combat",
+        "roomIndex": 6,
+        "enemies": 1,
+        "paused": false,
+        "hp": 100,
+        "maxHp": 100,
+        "roomLabel": "第 7 / 7 层 · 熔炉王座",
+        "bossName": "熔炉典狱长",
+        "bossHp": "260 / 260",
+        "enemyCount": "敌人 1",
+        "totalFlowMsIncludingFirstReward": 17339,
+        "loopLogCount": 5
+      }
+    },
+    {
+      "id": "S6.1",
+      "name": "Boss 房 killAll → victory 结算层，胜利标题与 6 项结果字段有效",
+      "pass": true,
+      "detail": {
+        "snapshot": {
+          "phase": "victory",
+          "roomIndex": 6,
+          "hp": 100,
+          "maxHp": 100,
+          "rewardOptions": [],
+          "enemies": 0,
+          "score": 354,
+          "seed": "777",
+          "x": 0,
+          "z": 6,
+          "yaw": 3.141592653589793,
+          "upgrades": {
+            "ember_edge": 0,
+            "ember_nova": 1,
+            "ember_heart": 0,
+            "ember_brand": 0,
+            "frost_touch": 2,
+            "frost_armor": 0,
+            "frost_burst": 0,
+            "frost_prison": 0,
+            "gale_feather": 1,
+            "gale_crit": 0,
+            "gale_echo": 1,
+            "gale_dance": 1
+          },
+          "fps": 4.8,
+          "paused": false,
+          "isXR": false
+        },
+        "texts": {
+          "result-title": "胜利",
+          "result-subtitle": "熔炉典狱长已被击败，回廊的余烬重归寂静。",
+          "result-time": "00:06",
+          "result-room": "第 7 / 7 层",
+          "result-kills": "22",
+          "result-score": "354",
+          "result-upgrades": "余烬新星 ×1霜触 ×2疾风羽 ×1回响 ×1风舞 ×1",
+          "result-seed": "777",
+          "result-best": "· 历史最佳 第 7 / 7 层 · 胜利 1 次"
+        }
+      }
+    },
+    {
+      "id": "S6.2",
+      "name": "localStorage 胜利存档 (SAVE_KEY) runs/victories/bestRoom 合理",
+      "pass": true,
+      "detail": {
+        "keys": [
+          "ember-corridor.save.v1"
+        ],
+        "saveKey": "ember-corridor.save.v1",
+        "rawParseError": null,
+        "save": {
+          "version": 1,
+          "bestRoom": 6,
+          "bestFloor": 7,
+          "victories": 1,
+          "runs": 1,
+          "unlockedUpgrades": [
+            "ember_nova",
+            "frost_touch",
+            "gale_feather",
+            "gale_echo",
+            "gale_dance"
+          ],
+          "settings": {
+            "snapTurnDeg": 45,
+            "teleportEnabled": true,
+            "muted": false,
+            "volume": 0.8,
+            "mouseSensitivity": 1
+          },
+          "lastSeed": "777",
+          "history": [
+            {
+              "seed": "777",
+              "result": "victory",
+              "room": 6,
+              "date": "2027-01-01T07:16:18.032Z"
+            }
+          ]
+        },
+        "prefs": {
+          "raw": null,
+          "value": null,
+          "parseError": null
+        }
+      }
+    },
+    {
+      "id": "S7.1",
+      "name": "真实点击 btn-retry：room0 combat / seed +1 / HP 100 / upgrades 空 / enemies 2",
+      "pass": true,
+      "detail": {
+        "seedBefore": "777",
+        "seedAfter": "778",
+        "hp": 100,
+        "maxHp": 100,
+        "enemies": 2,
+        "upgradesRaw": {
+          "ember_edge": 0,
+          "ember_nova": 0,
+          "ember_heart": 0,
+          "ember_brand": 0,
+          "frost_touch": 0,
+          "frost_armor": 0,
+          "frost_burst": 0,
+          "frost_prison": 0,
+          "gale_feather": 0,
+          "gale_crit": 0,
+          "gale_echo": 0,
+          "gale_dance": 0
+        },
+        "activeUpgrades": [],
+        "chips": [],
+        "paused": false,
+        "invincibleReturn": true
+      }
+    },
+    {
+      "id": "S7.2",
+      "name": "invincible(true) 后 setHp(0) → defeat，result-title 含“失败”，截图 07-defeat.png",
+      "pass": true,
+      "detail": {
+        "invincibleResult": true,
+        "setHpResult": true,
+        "defeatLatencyMs": 3666,
+        "phase": "defeat",
+        "hp": 0,
+        "title": "失败",
+        "time": "00:00",
+        "room": "第 1 / 7 层"
+      }
+    },
+    {
+      "id": "S7.3",
+      "name": "点击 btn-back-lobby 回大厅：screen-title 可见，phase lobby，HUD 隐藏，不新增 runs",
+      "pass": true,
+      "detail": {
+        "phase": "lobby",
+        "hp": 0,
+        "titleVisible": true,
+        "hudVisible": false,
+        "runsBefore": 2,
+        "runsAfter": 2,
+        "save": {
+          "version": 1,
+          "bestRoom": 6,
+          "bestFloor": 7,
+          "victories": 1,
+          "runs": 2,
+          "unlockedUpgrades": [
+            "ember_nova",
+            "frost_touch",
+            "gale_feather",
+            "gale_echo",
+            "gale_dance"
+          ],
+          "settings": {
+            "snapTurnDeg": 45,
+            "teleportEnabled": true,
+            "muted": false,
+            "volume": 0.8,
+            "mouseSensitivity": 1
+          },
+          "lastSeed": "778",
+          "history": [
+            {
+              "seed": "777",
+              "result": "victory",
+              "room": 6,
+              "date": "2027-01-01T07:16:18.032Z"
+            },
+            {
+              "seed": "778",
+              "result": "defeat",
+              "room": 0,
+              "date": "2027-01-01T07:16:21.158Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "S8.1",
+      "name": "开始新局 → Esc 暂停：screen-pause 可见，暂停下按 W 0.5s 位置不变",
+      "pass": true,
+      "detail": {
+        "seed": "779",
+        "toggledPaused": true,
+        "screenPauseVisible": true,
+        "movedMetersWhilePaused": 0,
+        "from": {
+          "x": 0,
+          "z": 6
+        },
+        "to": {
+          "x": 0,
+          "z": 6
+        }
+      }
+    },
+    {
+      "id": "S8.2",
+      "name": "暂停下点击 btn-perf-toggle → perf-panel 可见，fps/frame/draw 非空",
+      "pass": true,
+      "detail": {
+        "visible": true,
+        "mode": "桌面",
+        "fps": "5",
+        "frame": "190.9 ms",
+        "draw": "38 meshes",
+        "meshes": "38 网格 · 0 弹丸",
+        "paused": true
+      }
+    },
+    {
+      "id": "S8.3",
+      "name": "Esc 恢复：暂停层隐藏，按 W 又能真实移动",
+      "pass": true,
+      "detail": {
+        "pausedAfterEsc": false,
+        "pauseStillVisible": false,
+        "movedMeters": 0.84,
+        "from": {
+          "x": 0,
+          "z": 6
+        },
+        "to": {
+          "x": 0,
+          "z": 5.16
+        }
+      }
+    },
+    {
+      "id": "S8.4",
+      "name": "再次 Esc 暂停 → 点击 btn-resume 生效，按 W 又能移动",
+      "pass": true,
+      "detail": {
+        "paused": false,
+        "movedMeters": 0.84,
+        "from": {
+          "x": 0,
+          "z": 5.16
+        },
+        "to": {
+          "x": 0,
+          "z": 4.32
+        }
+      }
+    },
+    {
+      "id": "S9.1",
+      "name": "暂停面板 → 设置：真实 DOM 操作改 6 项并读取标签/控件",
+      "pass": true,
+      "detail": {
+        "initial": {
+          "volume": {
+            "value": "80",
+            "checked": false,
+            "type": "range",
+            "tag": "INPUT"
+          },
+          "volumeLabel": "80%",
+          "sensitivity": {
+            "value": "1",
+            "checked": false,
+            "type": "range",
+            "tag": "INPUT"
+          },
+          "sensitivityLabel": "1.0×",
+          "snapTurn": {
+            "value": "45",
+            "type": "select-one",
+            "tag": "SELECT"
+          },
+          "teleport": {
+            "value": "on",
+            "checked": true,
+            "type": "checkbox",
+            "tag": "INPUT"
+          },
+          "haptics": {
+            "value": "on",
+            "checked": false,
+            "type": "checkbox",
+            "tag": "INPUT"
+          },
+          "muted": {
+            "value": "on",
+            "checked": false,
+            "type": "checkbox",
+            "tag": "INPUT"
+          }
+        },
+        "changes": [
+          {
+            "id": "set-volume",
+            "type": "range",
+            "value": "35"
+          },
+          {
+            "id": "set-mouse-sensitivity",
+            "type": "range",
+            "value": "2.4"
+          },
+          {
+            "id": "set-muted",
+            "type": "checkbox",
+            "checked": true
+          },
+          {
+            "id": "set-teleport-enabled",
+            "type": "checkbox",
+            "checked": false
+          },
+          {
+            "id": "set-haptics",
+            "type": "checkbox",
+            "checked": false
+          },
+          {
+            "id": "set-snap-turn",
+            "type": "select",
+            "value": "45"
+          }
+        ],
+        "after": {
+          "volume": {
+            "value": "35",
+            "checked": false,
+            "type": "range",
+            "tag": "INPUT"
+          },
+          "volumeLabel": "35%",
+          "sensitivity": {
+            "value": "2.4",
+            "checked": false,
+            "type": "range",
+            "tag": "INPUT"
+          },
+          "sensitivityLabel": "2.4×",
+          "snapTurn": {
+            "value": "45",
+            "type": "select-one",
+            "tag": "SELECT"
+          },
+          "teleport": {
+            "value": "on",
+            "checked": false,
+            "type": "checkbox",
+            "tag": "INPUT"
+          },
+          "haptics": {
+            "value": "on",
+            "checked": false,
+            "type": "checkbox",
+            "tag": "INPUT"
+          },
+          "muted": {
+            "value": "on",
+            "checked": true,
+            "type": "checkbox",
+            "tag": "INPUT"
+          }
+        }
+      }
+    },
+    {
+      "id": "S9.2",
+      "name": "设置写入 localStorage：save.settings 白名单值 + renderer-prefs 实际键",
+      "pass": true,
+      "detail": {
+        "keys": [
+          "ember-corridor.save.v1"
+        ],
+        "saveKey": "ember-corridor.save.v1",
+        "settings": {
+          "snapTurnDeg": 45,
+          "teleportEnabled": false,
+          "muted": true,
+          "volume": 0.35,
+          "mouseSensitivity": 2.4
+        },
+        "prefsKey": "ember-corridor.renderer-prefs.v1",
+        "prefs": null,
+        "prefsRawPresent": false,
+        "rawPrefs": null
+      }
+    },
+    {
+      "id": "S9.3",
+      "name": "关闭设置 → 刷新页面 → 从标题重开设置：6 项控件值恢复",
+      "pass": true,
+      "detail": {
+        "bootPhase": "lobby",
+        "controls": {
+          "volume": {
+            "value": "35",
+            "checked": false,
+            "type": "range",
+            "tag": "INPUT"
+          },
+          "volumeLabel": "35%",
+          "sensitivity": {
+            "value": "2.4",
+            "checked": false,
+            "type": "range",
+            "tag": "INPUT"
+          },
+          "sensitivityLabel": "2.4×",
+          "snapTurn": {
+            "value": "45",
+            "type": "select-one",
+            "tag": "SELECT"
+          },
+          "teleport": {
+            "value": "on",
+            "checked": false,
+            "type": "checkbox",
+            "tag": "INPUT"
+          },
+          "haptics": {
+            "value": "on",
+            "checked": false,
+            "type": "checkbox",
+            "tag": "INPUT"
+          },
+          "muted": {
+            "value": "on",
+            "checked": true,
+            "type": "checkbox",
+            "tag": "INPUT"
+          }
+        }
+      }
+    },
+    {
+      "id": "S10.1",
+      "name": "headless 无 XR：真实点击 btn-enter-vr → 中文提示、不进入 XR、不崩溃、无新增 pageerror",
+      "pass": true,
+      "detail": {
+        "safetyShownInitially": false,
+        "confirmed": false,
+        "toast": {
+          "text": "当前设备未检测到 VR（桌面预览模式）。连接 PICO 4 并通过 HTTPS / PICO Browser 访问后可进入 VR。",
+          "visible": true
+        },
+        "xrStatus": {
+          "text": "当前设备未检测到 VR（桌面预览模式）",
+          "visible": true
+        },
+        "finalSnapshot": {
+          "phase": "lobby",
+          "roomIndex": 0,
+          "hp": 0,
+          "maxHp": 0,
+          "rewardOptions": [],
+          "enemies": 0,
+          "score": 0,
+          "seed": "777",
+          "x": 0,
+          "z": 6.2,
+          "yaw": 3.141592653589793,
+          "upgrades": {},
+          "fps": 3.5,
+          "paused": false,
+          "isXR": false
+        },
+        "titleStillVisible": true,
+        "safetyStillVisible": false,
+        "navigatorXrPresent": true,
+        "pageErrorsBefore": 0,
+        "pageErrorsAfter": 0
+      }
+    },
+    {
+      "id": "S10.2",
+      "name": "检查 localStorage renderer-prefs / vrSafetyAcknowledged（若触发确认则必须为 true）",
+      "pass": true,
+      "detail": {
+        "prefsKey": "ember-corridor.renderer-prefs.v1",
+        "keyPresent": false,
+        "prefs": null,
+        "saveKeyPresent": true,
+        "safetyConfirmedInTest": false,
+        "note": "headless 无 XR 时应用直接提示，未弹出安全层，故未产生 vrSafetyAcknowledged=true；偏好键缺省即 false"
+      }
+    },
+    {
+      "id": "S11.1",
+      "name": "390×844 非 debug 标题页：无横向溢出，标题/开始按钮可见，按钮高 ≥ 40px，09-mobile-title.png",
+      "pass": true,
+      "detail": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "docClientWidth": 390,
+        "docScrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "title": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 844,
+          "right": 390,
+          "bottom": 844,
+          "visible": true
+        },
+        "gameTitle": {
+          "x": 34.9375,
+          "y": 204.546875,
+          "width": 320.125,
+          "height": 80.015625,
+          "right": 355.0625,
+          "bottom": 284.5625,
+          "visible": true
+        },
+        "gameTitleText": "余烬回廊",
+        "startBtn": {
+          "x": 22,
+          "y": 380.5625,
+          "width": 346,
+          "height": 56,
+          "right": 368,
+          "bottom": 436.5625,
+          "visible": true
+        },
+        "startText": "开始试炼",
+        "snapshot": {
+          "phase": "lobby",
+          "roomIndex": 0,
+          "hp": 0,
+          "maxHp": 0,
+          "rewardOptions": [],
+          "enemies": 0,
+          "score": 0,
+          "seed": "777",
+          "x": 0,
+          "z": 6.2,
+          "yaw": 3.141592653589793,
+          "upgrades": {},
+          "fps": 20.8,
+          "paused": false,
+          "isXR": false
+        },
+        "apiTypes": {
+          "killAll": "undefined",
+          "setHp": "undefined"
+        },
+        "overflowEls": []
+      }
+    },
+    {
+      "id": "S12.1",
+      "name": "全程 pageerror / console.error / requestfailed 计数",
+      "pass": true,
+      "detail": {
+        "pageErrors": 0,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "requestFailures": 0
+      }
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "consoleWarnings": [],
+  "requestFailures": [],
+  "screenshots": [
+    {
+      "file": "01-title.png",
+      "bytes": 1089633
+    },
+    {
+      "file": "02-combat.png",
+      "bytes": 792983
+    },
+    {
+      "file": "03-fight.png",
+      "bytes": 845617
+    },
+    {
+      "file": "03b-sword-qi.png",
+      "bytes": 668029
+    },
+    {
+      "file": "04-reward.png",
+      "bytes": 667070
+    },
+    {
+      "file": "05-boss.png",
+      "bytes": 929853
+    },
+    {
+      "file": "06-victory.png",
+      "bytes": 639551
+    },
+    {
+      "file": "07-defeat.png",
+      "bytes": 575807
+    },
+    {
+      "file": "10-perf-panel.png",
+      "bytes": 583005
+    },
+    {
+      "file": "08-settings.png",
+      "bytes": 365276
+    },
+    {
+      "file": "08b-settings-persisted.png",
+      "bytes": 504224
+    },
+    {
+      "file": "11-xr-unsupported.png",
+      "bytes": 1088335
+    },
+    {
+      "file": "09-mobile-title.png",
+      "bytes": 295661
+    }
+  ],
+  "verdict": "pass",
+  "summary": {
+    "total": 39,
+    "passed": 39,
+    "failed": 0,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "requestFailures": 0
+  }
+}
