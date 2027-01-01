@@ -4,6 +4,8 @@
  * 采样控制器 grip 在 XR rig 本地坐标中的位置：rig 的平移与瞬转不会进入样本，
  * 只有手部自身的运动会被识别。一次有效挥舞只产生一个单帧边沿，随后必须等手速降下来
  * 才会重新待发，避免一次挥动因为跨越多帧而连续触发多次攻击。
+ *
+ * 剑刃接触记录器每帧采样实体剑根/剑尖的世界坐标，供真正结算命中时还原整段挥砍轨迹。
  */
 
 /** 触发一次挥舞所需的最小窗口平均速度（米/秒）。 */
@@ -22,10 +24,8 @@ export const SWING_MIN_INTERVAL_SECONDS = 0.2;
 export const SWING_MAX_SAMPLE_GAP_SECONDS = 0.25;
 
 export interface SwingResult {
-  /** 未按扳机的一次有效挥舞：触发一次普通攻击。 */
+  /** 一次有效挥舞：触发一次普通攻击（剑气改由扳机按下立即释放）。 */
   melee: boolean;
-  /** 按住扳机的一次有效挥舞：触发一次剑气。 */
-  swordQi: boolean;
   /** 本次采样的窗口平均手速（米/秒），供调试 / 表现使用。 */
   speed: number;
   /** 本次采样的窗口位移（米）。 */
@@ -39,10 +39,10 @@ interface SwingSample {
   z: number;
 }
 
-const EMPTY_RESULT: SwingResult = { melee: false, swordQi: false, speed: 0, travel: 0 };
+const EMPTY_RESULT: SwingResult = { melee: false, speed: 0, travel: 0 };
 
-function freshResult(melee: boolean, swordQi: boolean, speed: number, travel: number): SwingResult {
-  return { melee, swordQi, speed, travel };
+function freshResult(melee: boolean, speed: number, travel: number): SwingResult {
+  return { melee, speed, travel };
 }
 
 export class SwingDetector {
@@ -58,9 +58,8 @@ export class SwingDetector {
 
   /**
    * 喂入一帧右手位置（米，相对 XR rig）。时间单调递增（秒）。
-   * triggerHeld 为触发瞬间的扳机状态：按下则识别为剑气，否则为普通挥砍。
    */
-  push(timeSec: number, x: number, y: number, z: number, triggerHeld: boolean): SwingResult {
+  push(timeSec: number, x: number, y: number, z: number): SwingResult {
     if (
       !Number.isFinite(timeSec) ||
       !Number.isFinite(x) ||
@@ -107,9 +106,75 @@ export class SwingDetector {
     ) {
       this.armed = false;
       this.lastEmitAt = timeSec;
-      if (triggerHeld === true) return freshResult(false, true, speed, travel);
-      return freshResult(true, false, speed, travel);
+      return freshResult(true, speed, travel);
     }
-    return freshResult(false, false, speed, travel);
+    return freshResult(false, speed, travel);
+  }
+}
+
+/** 单个带时间戳的剑刃接触样本（战斗世界 x/z，米）。 */
+export interface TimedBladeContact {
+  t: number;
+  baseX: number;
+  baseZ: number;
+  tipX: number;
+  tipZ: number;
+}
+
+/** 记录的历史最长保留时长（秒），覆盖一次完整挥砍与结算延迟。 */
+export const BLADE_CONTACT_MAX_AGE_SECONDS = 0.8;
+/** 记录的最大样本数，防止异常高帧率无限增长。 */
+export const BLADE_CONTACT_MAX_SAMPLES = 160;
+
+/**
+ * 每帧记录 XR 实体剑刃在战斗世界 (x,z) 平面的线段样本。
+ * 命中结算时取从挥砍开始前一小段时间到当前的所有样本，交给 bladeSweepHitsCircle
+ * 做连续扫掠判定，避免“只在挥舞触发那一帧拍到一张快照”导致的漏伤。
+ */
+export class BladeContactRecorder {
+  private samples: TimedBladeContact[] = [];
+
+  reset(): void {
+    this.samples.length = 0;
+  }
+
+  push(timeSec: number, contact: TimedBladeContact | null): void {
+    if (
+      contact === null ||
+      !Number.isFinite(timeSec) ||
+      !Number.isFinite(contact.baseX) ||
+      !Number.isFinite(contact.baseZ) ||
+      !Number.isFinite(contact.tipX) ||
+      !Number.isFinite(contact.tipZ)
+    ) {
+      return;
+    }
+    const last = this.samples[this.samples.length - 1];
+    if (last !== undefined && timeSec <= last.t) return;
+    this.samples.push({
+      t: timeSec,
+      baseX: contact.baseX,
+      baseZ: contact.baseZ,
+      tipX: contact.tipX,
+      tipZ: contact.tipZ,
+    });
+    const cutoff = timeSec - BLADE_CONTACT_MAX_AGE_SECONDS;
+    while (this.samples.length > 0 && (this.samples[0] as TimedBladeContact).t < cutoff) {
+      this.samples.shift();
+    }
+    while (this.samples.length > BLADE_CONTACT_MAX_SAMPLES) {
+      this.samples.shift();
+    }
+  }
+
+  /** 返回 t >= fromTimeSec 的全部剑刃样本（按时间顺序，不含时间戳）。 */
+  since(fromTimeSec: number): TimedBladeContact[] {
+    if (!Number.isFinite(fromTimeSec)) return [];
+    const out: TimedBladeContact[] = [];
+    for (let i = 0; i < this.samples.length; i++) {
+      const s = this.samples[i] as TimedBladeContact;
+      if (s.t >= fromTimeSec) out.push({ ...s });
+    }
+    return out;
   }
 }

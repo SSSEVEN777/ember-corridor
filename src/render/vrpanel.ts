@@ -284,7 +284,7 @@ export class VrPanel {
     ctx.fillText('右手扳机：开始试炼', TEX_W / 2, 412);
     this.font(22, '400');
     ctx.fillStyle = C.muted;
-    ctx.fillText('右手挥舞攻击/按住扳机挥舞放剑气 · 左握持格挡 · A/X 冲刺', TEX_W / 2, 464);
+    ctx.fillText('右手挥舞攻击 / 扳机立即放 X 型双剑气 · 左握持格挡 · A/X 冲刺', TEX_W / 2, 464);
     ctx.fillText('左摇杆平移 · 右握持+左摇杆传送 · 面板射线指卡牌+扳机确认', TEX_W / 2, 494);
     ctx.textAlign = 'left';
   }
@@ -457,7 +457,7 @@ export class VrPanel {
     if (m.swordQiCooldown !== undefined) {
       const ready = m.swordQiCooldown <= 0.0001;
       ctx.fillStyle = ready ? C.amberHot : C.muted;
-      ctx.fillText(ready ? '剑气 就绪（按住扳机挥舞）' : `剑气 ${m.swordQiCooldown.toFixed(1)}s`, 660, 98, 330);
+      ctx.fillText(ready ? '剑气 就绪（按扳机释放）' : `剑气 ${m.swordQiCooldown.toFixed(1)}s`, 660, 98, 330);
     }
   }
 

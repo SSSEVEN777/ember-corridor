@@ -179,7 +179,7 @@ export interface InputState {
   block: boolean;
   /** 按住状态；内部做上升沿触发，冷却完毕时释放余烬冲刺。 */
   skill: boolean;
-  /** 可选：单帧的剑气释放请求；独立冷却完毕时触发一次范围剑气。 */
+  /** 可选：单帧的剑气释放请求；独立冷却完毕时释放向前推进的 X 型双剑气。 */
   swordQi?: boolean;
   /** 可选：覆盖本次自动索敌的朝向（不必归一化，(0,0) 或非有限值视为未提供）。 */
   attackDirX?: number;
@@ -237,6 +237,25 @@ export interface EffectState {
   maxTtl: number;
   radius: number;
   text?: string;
+}
+
+/** X 型双剑气波：向视线前方沿 90° 扇形推进，波前扫过的敌人各受一次伤害。 */
+export interface SwordQiWaveState {
+  id: number;
+  /** 释放点（战斗世界 x/z）。 */
+  x: number;
+  z: number;
+  /** 视线前方单位向量（由释放瞬间玩家 yaw 决定）。 */
+  dirX: number;
+  dirZ: number;
+  /** 扇形半角（度，45° → 全角 90°）。 */
+  halfAngleDeg: number;
+  /** 最大推进距离（米）。 */
+  distance: number;
+  /** 当前波前已推进距离（米）。 */
+  traveled: number;
+  /** 本波已命中的敌人 id（每个敌人至多一次）。 */
+  hitIds: number[];
 }
 
 export type HitSource = 'attack' | 'echo' | 'skill' | 'burn' | 'nova';
@@ -518,13 +537,15 @@ export interface SkillEvent {
 
 export interface SwordQiEvent {
   type: 'swordQi';
-  /** 剑气释放时玩家的位置（伤害范围圆心）。 */
+  /** 剑气释放时玩家的位置（波前起点）。 */
   x: number;
   z: number;
   yaw: number;
-  radius: number;
-  /** 被本次剑气命中的敌人数（每个敌人每次施放至多一次）。 */
-  hits: number;
+  dirX: number;
+  dirZ: number;
+  /** 推进距离（米）与扇形半角（度）。 */
+  distance: number;
+  halfAngleDeg: number;
 }
 
 export interface BossPhaseEvent {
@@ -616,6 +637,8 @@ export interface RunState {
   enemies: EnemyState[];
   projectiles: ProjectileState[];
   effects: EffectState[];
+  /** 正在向前推进的 X 型双剑气波（仅为渲染与逐帧命中判定使用）。 */
+  swordQiWaves: SwordQiWaveState[];
   /** 12 个升级 id 全部存在，值为当前层数 0..2。 */
   upgrades: Record<UpgradeId, number>;
   /** phase==='reward' 时为三选一候选（1..3 个，不重复）；其余阶段为 []。 */

@@ -59,10 +59,12 @@ import type {
   ProjectileState,
   RunEngineOptions,
   RunState,
+  SwordQiWaveState,
   UpgradeId,
 } from './types';
 
 const COS_ATTACK_HALF_ANGLE = Math.cos(PLAYER_BASE.attackHalfAngleDeg * DEG2RAD);
+const TAN_SWORD_QI_HALF_ANGLE = Math.tan(PLAYER_BASE.swordQiHalfAngleDeg * DEG2RAD);
 const WARDEN_HALF_ANGLE_DEG = ENEMY_DEFS.warden.frontHalfAngleDeg ?? 60;
 const WARDEN_FRONT_MULTIPLIER = ENEMY_DEFS.warden.frontDamageMultiplier ?? 0.25;
 const COS_WARDEN_HALF_ANGLE = Math.cos(WARDEN_HALF_ANGLE_DEG * DEG2RAD);
@@ -163,6 +165,7 @@ export class RunEngine {
   private nextEnemyId = 1;
   private nextProjectileId = 1;
   private nextEffectId = 1;
+  private nextSwordQiWaveId = 1;
   private debugInvincible = false;
 
   /**
@@ -183,6 +186,7 @@ export class RunEngine {
       enemies: [],
       projectiles: [],
       effects: [],
+      swordQiWaves: [],
       upgrades,
       rewardOptions: [],
       frostPrison: { hits: 0, required: 0 },
@@ -440,7 +444,7 @@ export class RunEngine {
       return;
     }
 
-    // ---- 4.5 剑气·环斩（单帧请求 + 独立冷却） ----
+    // ---- 4.5 X 型双剑气（单帧请求 + 独立冷却） ----
     if (input.swordQi === true && p.swordQiCooldown <= 0) {
       this.castSwordQi();
     }
@@ -480,6 +484,7 @@ export class RunEngine {
 
     // ---- 7. 弹丸 ----
     this.updateProjectiles(dt);
+    if (state.phase === 'combat') this.updateSwordQiWaves(dt);
     if (state.phase !== 'combat') {
       this.tickEffects(dt);
       return;
@@ -686,39 +691,75 @@ export class RunEngine {
   }
 
   /**
-   * 剑气·环斩：以玩家为圆心的固定范围伤害，不要求面向、不受障碍阻挡。
-   * 固定伤害不吃普通攻击的暴击 / 烙印 / 碎冰，但击杀仍算玩家击杀（可触发余烬新星）。
+   * X 型双剑气：按扳机立即释放，生成一道沿视线前方推进的 90° 扇形波前，
+   * 波前扫过的敌人各受一次固定 skill 伤害（不吃暴击 / 烙印 / 碎冰，击杀可触发余烬新星）。
    */
   private castSwordQi(): void {
     const state = this.state;
     const p = state.player;
     if (state.phase !== 'combat') return;
 
-    const radius = PLAYER_BASE.swordQiRadius;
     p.swordQiCooldown = PLAYER_BASE.swordQiCooldown;
-    const targets: EnemyState[] = [];
-    for (let i = 0; i < state.enemies.length; i++) {
-      const e = state.enemies[i] as EnemyState;
-      if (e.hp <= 0) continue;
-      if (Math.hypot(e.x - p.x, e.z - p.z) <= radius + ANGLE_EPSILON) targets.push(e);
-    }
+    const dirX = Math.sin(p.yaw);
+    const dirZ = Math.cos(p.yaw);
+    const wave: SwordQiWaveState = {
+      id: this.nextSwordQiWaveId++,
+      x: p.x,
+      z: p.z,
+      dirX,
+      dirZ,
+      halfAngleDeg: PLAYER_BASE.swordQiHalfAngleDeg,
+      distance: PLAYER_BASE.swordQiDistance,
+      traveled: 0,
+      hitIds: [],
+    };
+    state.swordQiWaves.push(wave);
 
     this.pushEvent({
       type: 'swordQi',
       x: p.x,
       z: p.z,
       yaw: p.yaw,
-      radius,
-      hits: targets.length,
+      dirX,
+      dirZ,
+      distance: wave.distance,
+      halfAngleDeg: wave.halfAngleDeg,
     });
-    this.addEffect('swordQi', p.x, p.z, 0.55, radius);
+    this.addEffect('swordQi', p.x, p.z, 0.28, 0.75);
+  }
 
-    for (let i = 0; i < targets.length; i++) {
-      const target = targets[i] as EnemyState;
-      if (state.phase !== 'combat') break;
-      if (target.hp <= 0) continue;
-      if (!state.enemies.includes(target)) continue;
-      this.applyEnemyDamage(target, PLAYER_BASE.swordQiDamage, 'skill', false, false);
+  /** 每帧推进 X 型双剑气波前，命中 90° 扇形内被波前扫过的敌人（每个敌人每波至多一次）。 */
+  private updateSwordQiWaves(dt: number): void {
+    const state = this.state;
+    const waves = state.swordQiWaves;
+    if (waves.length === 0) return;
+    const step = PLAYER_BASE.swordQiTravelSpeed * dt;
+    const tan = TAN_SWORD_QI_HALF_ANGLE;
+
+    for (let w = waves.length - 1; w >= 0; w--) {
+      const wave = waves[w] as SwordQiWaveState;
+      wave.traveled = Math.min(wave.distance, wave.traveled + step);
+
+      for (let i = 0; i < state.enemies.length; i++) {
+        const e = state.enemies[i] as EnemyState;
+        if (e.hp <= 0 || wave.hitIds.includes(e.id)) continue;
+        const dx = e.x - wave.x;
+        const dz = e.z - wave.z;
+        const along = dx * wave.dirX + dz * wave.dirZ;
+        const lateral = Math.abs(dx * wave.dirZ - dz * wave.dirX);
+        const tol = e.radius + ANGLE_EPSILON;
+        if (along < -tol || along > wave.traveled + tol) continue;
+        // 90° 扇形：|横向偏移| <= 前向距离 × tan(45°)，敌人半径提供边界容差。
+        if (lateral > Math.max(0, along) * tan + tol) continue;
+        wave.hitIds.push(e.id);
+        this.applyEnemyDamage(e, PLAYER_BASE.swordQiDamage, 'skill', false, false);
+        if (state.phase !== 'combat') break;
+      }
+
+      if (wave.traveled >= wave.distance || state.phase !== 'combat') {
+        waves.splice(w, 1);
+        if (state.phase !== 'combat') return;
+      }
     }
   }
 
@@ -1572,6 +1613,7 @@ export class RunEngine {
     state.enemies = [];
     state.projectiles = [];
     state.effects = [];
+    state.swordQiWaves = [];
     state.rewardOptions = [];
 
     const p = state.player;

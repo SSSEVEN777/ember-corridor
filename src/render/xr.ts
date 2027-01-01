@@ -2,7 +2,7 @@
  * WebXR（PICO 4 / xr-standard 手柄）会话封装：
  * - 惰性创建 WebXRDefaultExperience（禁用 Babylon 自带 UI / 射线选择 / 传送，避免外部资源与冲突）
  * - 进入/退出会话、body.xr-active 类、桌面相机恢复由 main 负责
- * - 每帧 poll() 输出：右手挥舞（普通攻击 / 按住扳机挥舞释放剑气；扳机仍用于菜单确认）、
+ * - 每帧 poll() 输出：右手挥舞（普通攻击）与扳机按下沿（立即释放 X 型双剑气；扳机仍用于菜单确认）、
  *   左手 squeeze（格挡）、A/X（余烬冲刺）、
  *   B/Y（暂停）、右摇杆分段瞬转、左手摇杆连续平面移动（前后 + 左右横移）、
  *   右握持 + 左摇杆传送瞄准（isWalkable 校验）
@@ -37,8 +37,6 @@ export interface XrFrameInput {
   skillEdge: boolean;
   /** 未按扳机的一次有效右手挥舞：触发一次普通攻击（每帧仅一次） */
   meleeSwingEdge: boolean;
-  /** 按住扳机的一次有效右手挥舞：触发一次剑气（每帧仅一次） */
-  swordQiEdge: boolean;
   /** B/Y（button 5，任一控制器）按下边沿 */
   pauseEdge: boolean;
   /** 右摇杆瞬转方向：+1 向右（yaw 增大），-1 向左，0 无 */
@@ -119,7 +117,6 @@ export class XrSession {
     blockHeld: false,
     skillEdge: false,
     meleeSwingEdge: false,
-    swordQiEdge: false,
     pauseEdge: false,
     snapDir: 0,
     moveX: 0,
@@ -419,7 +416,6 @@ export class XrSession {
     f.blockHeld = false;
     f.skillEdge = false;
     f.meleeSwingEdge = false;
-    f.swordQiEdge = false;
     f.pauseEdge = false;
     f.snapDir = 0;
     f.moveX = 0;
@@ -459,9 +455,8 @@ export class XrSession {
       const grip = right ? (right.grip ?? right.pointer) : null;
       if (grip) {
         const pos = grip.position;
-        const swing = this.swing.push(performance.now() / 1000, pos.x, pos.y, pos.z, trigger);
+        const swing = this.swing.push(performance.now() / 1000, pos.x, pos.y, pos.z);
         f.meleeSwingEdge = swing.melee;
-        f.swordQiEdge = swing.swordQi;
       } else {
         this.swing.reset();
       }

@@ -740,7 +740,7 @@ async function run() {
     };
   });
 
-  await step('S3.6', '真实按住左键连续攻击 5–8s：击杀至少 1 个敌人，截图 03-fight.png', async () => {
+  await step('S3.6', '真实按住左键连续攻击（最多 7.4s，击杀首个敌人即停）：击杀至少 1 个敌人，截图 03-fight.png', async () => {
     let before = await getSnap(page);
     assert(before.phase === 'combat' && !before.paused, `攻击前状态异常: ${JSON.stringify(before)}`);
     const errBefore = pageErrors.length;
@@ -748,11 +748,19 @@ async function run() {
     await page.mouse.down({ button: 'left' });
     let after;
     let shotTaken = false;
+    let heldMs = 0;
     try {
       await sleep(1600);
       await shot(page, '03-fight.png');
       shotTaken = true;
-      await sleep(5800); // total hold 7.4s
+      heldMs = 1600;
+      // 击杀首个敌人即松开，保留至少 1 个敌人供下一步 S3.7 剑气测试
+      while (heldMs < 7400) {
+        await sleep(250);
+        heldMs += 250;
+        after = await getSnap(page);
+        if (after.enemies < before.enemies || after.phase === 'reward') break;
+      }
       after = await getSnap(page);
     } finally {
       await page.mouse.up({ button: 'left' }).catch(() => {});
@@ -761,7 +769,7 @@ async function run() {
     const finalSnap = await getSnap(page);
     const killsOrClear = finalSnap.phase === 'reward' || finalSnap.phase === 'victory' || finalSnap.enemies < before.enemies || finalSnap.score > before.score;
     const detail = {
-      heldMs: 7400,
+      heldMs,
       enemiesBefore: before.enemies,
       enemiesAfter: after ? after.enemies : null,
       phaseAfter: after ? after.phase : null,
@@ -774,7 +782,7 @@ async function run() {
       shotTaken,
     };
     assert(after && !after.paused, `连续攻击期间意外暂停: ${JSON.stringify(detail)}`);
-    assert(killsOrClear, `真实连续按住左键 7.4s 后敌人数量未下降且未清房/未加分: ${JSON.stringify(detail)}`);
+    assert(killsOrClear, `真实连续按住左键后敌人数量未下降且未清房/未加分: ${JSON.stringify(detail)}`);
     assert(pageErrors.length === errBefore, `连续攻击产生 pageerror: ${pageErrors.slice(errBefore).map((e) => e.message).join(' | ')}`);
     return detail;
   });
@@ -799,9 +807,9 @@ async function run() {
     assert(qiBefore.text === '就绪', `释放剑气前 HUD 应显示“就绪”，实际 ${JSON.stringify(qiBefore)}`);
     assert(qiBefore.width !== null && qiBefore.wrapWidth !== null && qiBefore.width > qiBefore.wrapWidth * 0.8, `剑气 HUD 读条初始应接近满格: ${JSON.stringify(qiBefore)}`);
     await page.keyboard.press('KeyQ');
-    await sleep(360);
+    await sleep(120); // 在 0.33s 剑气推进过程中截图，便于看到 X 型双剑气
     await shot(page, '03b-sword-qi.png');
-    await sleep(540);
+    await sleep(780);
     const after = await getSnap(page);
     const qiAfter = await readQi();
     const cooldownText = /^\d+\.\ds$/.test(qiAfter.text || '');

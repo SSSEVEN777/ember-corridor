@@ -94,9 +94,12 @@ export const PLAYER_BASE = {
   skillDamage: 8,
   skillRadius: 1.6,
   skillCooldown: 6.0,
-  /** 剑气·环斩：以玩家为中心的范围伤害、无视障碍与朝向。 */
+  /** X 型双剑气：按扳机立即释放，两条交叉剑气沿视线前方以 90° 扇形推进 3m。 */
   swordQiDamage: 22,
-  swordQiRadius: 4.2,
+  swordQiDistance: 3.0,
+  swordQiHalfAngleDeg: 45,
+  /** 波前推进速度（米/秒）：3m ÷ 9 ≈ 0.33s 走完全程。 */
+  swordQiTravelSpeed: 9.0,
   swordQiCooldown: 6.0,
   /** 玩家碰撞半径（米）。 */
   radius: 0.45,

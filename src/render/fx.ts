@@ -1,5 +1,5 @@
 /**
- * 池化特效基础件：地面圆环 / 圆盘（预警、爆炸、新星、弹反/格挡闪光、传送标记等）
+ * 池化特效基础件：地面圆环 / 圆盘 / 发光剑气条（预警、爆炸、新星、X 型剑气等）
  * 与 DOM 浮字层（伤害数字 / 回复量，按引擎 effects 的 text 字段投影到屏幕）。
  * 所有对象在构造时一次性创建，运行期只改属性 / 开关，不每帧创建或销毁。
  */
@@ -12,6 +12,7 @@ import type { EffectState } from '../core/types';
 
 const MAX_RINGS = 56;
 const MAX_DISCS = 24;
+const MAX_STREAKS = 32;
 
 interface PoolSlot {
   mesh: Mesh;
@@ -98,19 +99,78 @@ function createDisc(scene: Scene, name: string, material: StandardMaterial): Mes
   return m;
 }
 
-/** 地面圆环 + 半透明圆盘池：begin → add* → end 驱动一帧。 */
+/** 发光剑气条池：局部 +Z 为长轴，rotation.y = atan2(dx, dz) 对齐方向。 */
+class StreakPool {
+  private readonly slots: PoolSlot[] = [];
+  private count = 0;
+  private readonly color = new Color3();
+
+  constructor(private readonly scene: Scene, name: string, capacity: number) {
+    for (let i = 0; i < capacity; i++) {
+      const mat = new StandardMaterial(`${name}-mat-${i}`, scene);
+      mat.diffuseColor = Color3.Black();
+      mat.specularColor = Color3.Black();
+      mat.disableLighting = true;
+      mat.emissiveColor = Color3.Black();
+      mat.alpha = 0;
+      mat.backFaceCulling = false;
+      mat.disableDepthWrite = true;
+      const mesh = MeshBuilder.CreateBox(`${name}-${i}`, { width: 0.16, height: 0.03, depth: 1 }, scene);
+      mesh.material = mat;
+      mesh.setEnabled(false);
+      mesh.isPickable = false;
+      this.slots.push({ mesh, mat });
+    }
+  }
+
+  begin(): void {
+    this.count = 0;
+  }
+
+  add(x: number, z: number, angle: number, length: number, width: number, color: Color3, alpha: number, y = 0.85): void {
+    if (this.count >= this.slots.length || length <= 0 || alpha <= 0) return;
+    const slot = this.slots[this.count] as PoolSlot;
+    this.count++;
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.rotation.set(0, angle, 0);
+    slot.mesh.scaling.set(width, 1, length);
+    this.color.copyFrom(color);
+    slot.mat.emissiveColor.copyFrom(this.color);
+    slot.mat.alpha = alpha > 1 ? 1 : alpha;
+    slot.mesh.setEnabled(true);
+  }
+
+  end(): void {
+    for (let i = this.count; i < this.slots.length; i++) {
+      const slot = this.slots[i] as PoolSlot;
+      if (slot.mesh.isEnabled()) slot.mesh.setEnabled(false);
+    }
+  }
+
+  dispose(): void {
+    for (const slot of this.slots) {
+      slot.mesh.dispose();
+      slot.mat.dispose();
+    }
+  }
+}
+
+/** 地面圆环 + 半透明圆盘 + 空中发光剑气条池：begin → add* → end 驱动一帧。 */
 export class GroundFxPool {
   private readonly rings: DiscPool;
   private readonly discs: DiscPool;
+  private readonly streaks: StreakPool;
 
   constructor(scene: Scene) {
     this.rings = new DiscPool(scene, 'fx-ring', MAX_RINGS, 'ring');
     this.discs = new DiscPool(scene, 'fx-disc', MAX_DISCS, 'disc');
+    this.streaks = new StreakPool(scene, 'fx-streak', MAX_STREAKS);
   }
 
   begin(): void {
     this.rings.begin();
     this.discs.begin();
+    this.streaks.begin();
   }
 
   ring(x: number, z: number, radius: number, color: Color3, alpha: number, y = 0.07): void {
@@ -121,14 +181,29 @@ export class GroundFxPool {
     this.discs.add(x, z, radius, color, alpha, y);
   }
 
+  streak(
+    x: number,
+    z: number,
+    angle: number,
+    length: number,
+    width: number,
+    color: Color3,
+    alpha: number,
+    y = 0.85,
+  ): void {
+    this.streaks.add(x, z, angle, length, width, color, alpha, y);
+  }
+
   end(): void {
     this.rings.end();
     this.discs.end();
+    this.streaks.end();
   }
 
   dispose(): void {
     this.rings.dispose();
     this.discs.dispose();
+    this.streaks.dispose();
   }
 }
 

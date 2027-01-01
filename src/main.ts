@@ -10,6 +10,7 @@ import { ENEMY_NAMES, ROOM_TEMPLATES, TOTAL_ROOMS, UPGRADE_BY_ID } from './data/
 import { AudioManager, type SoundName } from './audio';
 import { PITCH_LIMIT, Stage } from './render/scene';
 import { XrSession, type XrFrameInput, type XrPhase } from './render/xr';
+import { BladeContactRecorder } from './render/xrSwing';
 import { VrPanel, type VrPanelModel, type VrRewardCard } from './render/vrpanel';
 import { Hud, findBoss } from './ui/hud';
 import { Overlays, type ResultInfo, type ScreenCallbacks } from './ui/screens';
@@ -80,6 +81,12 @@ const LOBBY_X = 0;
 const LOBBY_Z = 6.2;
 const LOBBY_YAW = Math.PI;
 const PERF_INTERVAL_MS = 250;
+/** VR 挥舞边沿后等待剑刃扫过敌人的最短时间（秒）。 */
+const VR_MELEE_SETTLE_DELAY = 0.24;
+/** 即使攻击冷却未结束，也最迟在该时间内结算本次挥砍（秒）。 */
+const VR_MELEE_MAX_SETTLE_DELAY = 0.55;
+/** 结算时额外向前包含的挥舞开始前轨迹时长（秒）。 */
+const VR_BLADE_PRE_WINDOW = 0.06;
 
 const EVENT_SOUNDS: Partial<Record<GameEvent['type'], SoundName>> = {
   attack: 'attack',
@@ -189,6 +196,11 @@ function boot(): void {
   let rightDown = false;
   let skillQueued = false;
   let swordQiQueued = false;
+  /** XR 挥舞边沿后延迟结算，让整段剑刃轨迹扫过敌人后再判定命中。 */
+  const bladeRecorder = new BladeContactRecorder();
+  let pendingVrSwing: { startedAt: number } | null = null;
+  let vrMeleeAttack = false;
+  let vrMeleeSweep: readonly BladeContact[] = [];
   let pointerLocked = false;
   let lockAcquired = false;
   let intentionalUnlock = false;
@@ -387,6 +399,10 @@ function boot(): void {
   function clearInputState(): void {
     keys.clear();
     clearActionFlags();
+    bladeRecorder.reset();
+    pendingVrSwing = null;
+    vrMeleeAttack = false;
+    vrMeleeSweep = [];
   }
 
   function attemptPointerLock(): void {
@@ -1019,8 +1035,9 @@ function boot(): void {
         yaw = game.state.player.yaw;
       }
       if (f.skillEdge) skillQueued = true;
-      if (f.swordQiEdge) swordQiQueued = true;
-      // meleeSwingEdge 是单帧边沿，由同一帧的 gatherInput 直接作为 attack 消费。
+      // 扳机按下立即释放 X 型双剑气（无需再按住扳机挥舞）
+      if (f.triggerEdge) swordQiQueued = true;
+      // meleeSwingEdge 只开启一次延迟结算窗口，由主循环在剑刃扫过之后统一判定。
       if (f.teleportRelease) {
         if (f.teleportValid && save.settings.teleportEnabled && game.isWalkable(f.teleportX, f.teleportZ, 0.35)) {
           // CORE_API：VR 传送由渲染层校验落点后写 player.x/z（核心没有单独的 teleport 方法）
@@ -1104,7 +1121,7 @@ function boot(): void {
 
   /* ---------- 17. 输入采集 ---------- */
 
-  function gatherInput(dt: number, xf: XrFrameInput | null, bladeContact: BladeContact | null): InputState {
+  function gatherInput(dt: number, xf: XrFrameInput | null, melee: boolean, bladeSamples: readonly BladeContact[]): InputState {
     let mx = 0;
     let mz = 0;
     if (!xr.isInXr) {
@@ -1131,7 +1148,7 @@ function boot(): void {
       turn = wanted;
     }
     // VR 普通攻击由右手挥舞边沿触发（不再按住扳机连发）；桌面端保留鼠标左键按住。
-    const attack = xr.isInXr ? xf !== null && xf.meleeSwingEdge : leftDown;
+    const attack = xr.isInXr ? melee : leftDown;
     const block = xr.isInXr ? xf !== null && xf.blockHeld : rightDown;
     const skill = skillQueued;
     skillQueued = false;
@@ -1139,9 +1156,9 @@ function boot(): void {
     swordQiQueued = false;
 
     const input: InputState = { moveX: mx, moveZ: mz, turn, attack, block, skill, swordQi };
-    if (attack && xr.isInXr) {
-      // VR 普攻只认真实剑刃采样：有样本则按轨迹命中，取不到样本时传空轨迹（挥空），不再回退到自动索敌。
-      input.meleeSweep = bladeContact ? [bladeContact] : [];
+    if (melee && xr.isInXr) {
+      // VR 普攻只认真实剑刃扫掠轨迹；即使取不到样本也传空轨迹（挥空），不回退到自动索敌。
+      input.meleeSweep = bladeSamples;
     }
     if (attack && xr.isInXr && xr.getAimRay(aimOrigin, aimDir)) {
       // 右手控制器前向在 XZ 平面投影；几乎垂直时为 0 → 不设置，让核心使用玩家朝向
@@ -1191,9 +1208,30 @@ function boot(): void {
     if (game) {
       state = game.state;
       if (!paused && !overlays.hasModal() && state.phase === 'combat') {
-        // 必须在上帧末尾 xr.syncCamera + stage.sync 之后读取：此时实体剑的姿态与当前战斗世界一致。
-        const bladeContact = xr.isInXr && xf !== null && xf.meleeSwingEdge ? stage.getSwordBladeContact() : null;
-        const input = gatherInput(dt, xf, bladeContact);
+        // 每帧记录实体剑刃线段（世界坐标与战斗坐标一致），并在挥舞边沿后延迟结算整段轨迹。
+        const nowSec = performance.now() / 1000;
+        vrMeleeAttack = false;
+        vrMeleeSweep = [];
+        if (xr.isInXr && xf !== null) {
+          const contact = stage.getSwordBladeContact();
+          bladeRecorder.push(nowSec, contact ? { t: nowSec, ...contact } : null);
+          if (xf.meleeSwingEdge && pendingVrSwing === null) {
+            pendingVrSwing = { startedAt: nowSec };
+          }
+          if (pendingVrSwing !== null) {
+            const elapsed = nowSec - pendingVrSwing.startedAt;
+            const cooldown = state.player.attackCooldown;
+            if ((elapsed >= VR_MELEE_SETTLE_DELAY && cooldown <= 0.0001) || elapsed >= VR_MELEE_MAX_SETTLE_DELAY) {
+              vrMeleeSweep = bladeRecorder.since(pendingVrSwing.startedAt - VR_BLADE_PRE_WINDOW);
+              vrMeleeAttack = true;
+              pendingVrSwing = null;
+            }
+          }
+        } else {
+          bladeRecorder.reset();
+          pendingVrSwing = null;
+        }
+        const input = gatherInput(dt, xf, vrMeleeAttack, vrMeleeSweep);
         game.update(dt, input);
         // 立刻消费本帧事件（此时 state.events 尚未被清空）
         consumeGameEvents(state.events, true);

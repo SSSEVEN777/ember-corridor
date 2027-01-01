@@ -127,7 +127,7 @@ interface InputState {
 | 生产者 | 产生内容 |
 |---|---|
 | `main.ts` 桌面键鼠 | WASD → `moveX/moveZ`；鼠标 → `turn`（另有 pendingYaw 逐帧消费）；左键 → `attack`；右键 → `block`；Shift → `skill`；奖励键/Enter/Esc/F3 等 UI 快捷键不进核心 |
-| `XrSession`（`src/render/xr.ts`） | 右手握持点本地位移经 `SwingDetector` 识别挥舞 → `meleeSwingEdge`（普通攻击真值）或 `holdTrigger && meleeSwingEdge` → `swordQiEdge`（剑气，不按扳机则走普攻）；右手瞄准射线 → `attackDirX/Z` 仅用于事件/表现方向；左握持 → `block`；button4 上升沿 → `skill`；右摇杆瞬转经 `setYaw` 直接改核心；左摇杆平移 → `moveX/moveZ`（`xrMath.stickToMove` 映射）；右握持+左摇杆传送由 XR 层校验落点后写 `engine.state.player.x/z` |
+| `XrSession`（`src/render/xr.ts`） | 右手握持点本地位移经 `SwingDetector` 识别挥舞 → `meleeSwingEdge`（普通攻击真值）；右手扳机按下沿 → `swordQiEdge` × `triggerPressed`（立即释放 X 型双剑气，与挥舞解耦；扳机仍用于菜单确认）；右手瞄准射线 → `attackDirX/Z` 仅用于事件/表现方向；左握持 → `block`；button4 上升沿 → `skill`；右摇杆瞬转经 `setYaw` 直接改核心；左摇杆平移 → `moveX/moveZ`（`xrMath.stickToMove` 映射）；右握持+左摇杆传送由 XR 层校验落点后写 `engine.state.player.x/z` |
 
 - 桌面与 VR 的输入在 `main.ts` 合并为同一 `InputState`；暂停/奖励/结算时 `main.ts` 不推进战斗（XR 中右扳机在非战斗界面用于点 UI / 开始 / 重开）。VR 战斗中，普攻成功触发时 `main.ts` 在 `gatherInput` 之前调用 `stage.getSwordBladeContact()`：把右手 `swordRoot` 下剑根 `(0,0,0.24)` 与剑尖 `(0,0,1.45)` 经世界矩阵投影到 XZ，写入 `input.meleeSweep`；若取不到有限坐标则传空数组（不回退自动索敌）。
 - XR 的传送不是核心方法：`main.ts` 在 `phase==='combat' && teleportEnabled && 落点合法` 时直接写 `engine.state.player.x/z`，下一帧由 `Stage.sync` 反映；规则层只提供 `isWalkable`。
@@ -148,7 +148,7 @@ interface InputState {
 
 | 输入 | 实际绑定 | 行为（以 `src/render/xr.ts` 与 main 分发为准） |
 |---|---|---|
-| 右手扳机 | button 0 | 战斗：按住攻击（瞄准优先右柄射线水平投影，失败回退角色朝向）；大厅/结算：按下沿开始/重开；奖励：射线选卡；暂停：按下沿继续 |
+| 右手扳机 | button 0 | 战斗：按下沿立即释放 X 型双剑气（沿视线前方 90° 扇形推进 3m；不再按住连攻，普攻由右手挥舞触发）；大厅/结算：按下沿开始/重开；奖励：射线选卡；暂停：按下沿继续 |
 | 左手握持 | button 1（squeeze） | 按住格挡；按下上升沿进入 0.18 s 弹反窗口 |
 | 冲刺 | button 4，任一柄（左 A / 右 X） | 按下沿触发余烬冲刺；按住不连发 |
 | 暂停 | button 5，任一柄（左 B / 右 Y） | 仅战斗与奖励阶段按下沿切换暂停；暂停中右扳机可继续 |
@@ -201,10 +201,10 @@ storeRendererPrefs({ ...prefs, haptics: true });
 
 | 层 | 工具 / 入口 | 结果与边界 |
 |---|---|---|
-| 纯逻辑单测 | Vitest：`tests/core-engine.test.ts`、`tests/core-save.test.ts`、`tests/smoke.test.ts`、`tests/xr-controls.test.ts`、`tests/xr-swing.test.ts`、`tests/sword-qi.test.ts`、`tests/blade-sweep.test.ts`、`tests/render-feedback.test.ts` | **180/180 通过**：种子复现、房间/奖励、12 词条叠加、格挡/弹反/冲刺、剑气范围伤害与冷却、Boss 阶段与循环、存档校验/回退/记录等；`xr-swing.test.ts` 覆盖 VR 挥舞识别（速度/位移/窗口/重装填/扳机分流剑气），`xr-controls.test.ts` 覆盖 VR 左摇杆方向、死区、连续重映射、斜向模长与非法值兜底，`blade-sweep.test.ts` 覆盖剑身静态线段/连续扫掠几何、多目标穿透、每敌一次、各自暴击、挥空冷却、非法样本和桌面自动索敌兼容，`render-feedback.test.ts` 覆盖普通敌人血条的距离缩放、上限与定位 |
+| 纯逻辑单测 | Vitest：`tests/core-engine.test.ts`、`tests/core-save.test.ts`、`tests/smoke.test.ts`、`tests/xr-controls.test.ts`、`tests/xr-swing.test.ts`、`tests/sword-qi.test.ts`、`tests/blade-sweep.test.ts`、`tests/render-feedback.test.ts` | **180/180 通过**：种子复现、房间/奖励、12 词条叠加、格挡/弹反/冲刺、X 型双剑气扇形推进命中与冷却、Boss 阶段与循环、存档校验/回退/记录等；`xr-swing.test.ts` 覆盖 VR 挥舞识别（速度/位移/窗口/重装填，与扳机剑气解耦），`xr-controls.test.ts` 覆盖 VR 左摇杆方向、死区、连续重映射、斜向模长与非法值兜底，`blade-sweep.test.ts` 覆盖剑身静态线段/连续扫掠几何、多目标穿透、每敌一次、各自暴击、挥空冷却、非法样本和桌面自动索敌兼容，`render-feedback.test.ts` 覆盖普通敌人血条的距离缩放、上限与定位 |
 | 桌面端到端 | `scripts/browser-acceptance.mjs`（headless Edge + `puppeteer-core`） | 独立验收 **39/39 项通过**，见 [`docs/acceptance/REPORT.md`](acceptance/REPORT.md) 与 `docs/acceptance/browser-result.json`；覆盖标题→战斗→奖励→Boss→结算、设置、存档与错误路径。完整 7 层循环部分推进借助 `?debug=1` 的无敌/清房加速；真实键鼠完成移动、视角、冲刺、格挡、持续攻击击杀 1 个敌人与真实按 `Q` 释放剑气（HUD 冷却 + 击杀 + 加分），未做真人纯操作全流程通关，也未测帧率/难度平衡 |
 | 渲染冒烟 | Edge headless + SwiftShader | 仅证明可渲染、不崩溃；FPS 不具代表性，**不声称达到 72 FPS** |
-| VR | 类型检查 + 14 项输入/挥舞纯函数单测 + 11 项剑刃轨迹判定测试 + 桌面预览（面板正面截图）+ 不支持 XR 路径验证 | **PICO 4 真机未验证**：真实手柄输入、右手挥舞触发普攻与按住扳机挥动释放剑气的真机手感、**真实剑刃轨迹命中与手/剑模型对位**、左摇杆平移、右握持+左摇杆传送、分段瞬转、震动、安全确认层、VR 面板实机可读性与奖励射线、**新大剑/盾牌建模与挥砍拖尾、命中反馈、血条在头显内的可读性与帧开销**、一体机帧率均待 [`docs/PICO_CHECKLIST.md`](PICO_CHECKLIST.md) 执行 |
+| VR | 类型检查 + 14 项输入/挥舞纯函数单测 + 11 项剑刃轨迹判定测试 + 桌面预览（面板正面截图）+ 不支持 XR 路径验证 | **PICO 4 真机未验证**：真实手柄输入、右手挥舞触发普攻与扳机按下立即释放 X 型双剑气的真机手感、**真实剑刃轨迹命中与手/剑模型对位**、左摇杆平移、右握持+左摇杆传送、分段瞬转、震动、安全确认层、VR 面板实机可读性与奖励射线、**新大剑/盾牌建模与挥砍拖尾、命中反馈、血条在头显内的可读性与帧开销**、一体机帧率均待 [`docs/PICO_CHECKLIST.md`](PICO_CHECKLIST.md) 执行 |
 
 **已知限制（不要写成已实现）**：XR 头显的物理位移不回写核心坐标（规则位置始终是 `state.player.x/z`）；传送可落在敌人附近（`isWalkable` 不校验敌人）；不支持局内续玩存档；PICO 真机与 72 FPS 未验证。
 

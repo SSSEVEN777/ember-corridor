@@ -26,6 +26,7 @@ import type {
   Obstacle,
   ProjectileState,
   RunState,
+  SwordQiWaveState,
 } from '../core/types';
 import { ARENA, BOSS_DEF, ENEMY_DEFS, ROOM_TEMPLATES } from '../data/content';
 import { PALETTE, createGlowMaterial } from './materials';
@@ -422,7 +423,7 @@ export class Stage {
           break;
         case 'swordQi':
           this.swordQiT = 1;
-          this.flashT = Math.max(this.flashT, 0.55);
+          this.flashT = Math.max(this.flashT, 0.35);
           break;
         case 'heal':
           this.healT = 1;
@@ -469,6 +470,7 @@ export class Stage {
     if (state) {
       this.syncEnemies(state, dt, time);
       this.syncProjectiles(state, dt, time);
+      this.syncSwordQiWaves(state.swordQiWaves);
       this.syncEffects(state.effects, time);
     } else {
       this.clearEnemiesImmediate();
@@ -844,6 +846,45 @@ export class Stage {
 
   /* ---------------------------- 特效 ---------------------------- */
 
+  /**
+   * X 型双剑气：两条交叉剑气（相对视线 ±45°）以 90° 扇形向前推进 3m。
+   * 每条剑气用暖白内核 + 琥珀外晕两条发光条表现，随波前前进。
+   */
+  private syncSwordQiWaves(waves: readonly SwordQiWaveState[]): void {
+    const core = this.tmpA;
+    const halo = this.tmpB;
+    core.copyFrom(PALETTE.warmWhite).scaleInPlace(1.5);
+    halo.copyFrom(PALETTE.amberHot).scaleInPlace(1.5);
+    for (let i = 0; i < waves.length; i++) {
+      const w = waves[i] as SwordQiWaveState;
+      const progress = w.distance > 0 ? Math.min(1, w.traveled / w.distance) : 1;
+      const center = 0.28 + w.traveled * 0.72;
+      const cx = w.x + w.dirX * center;
+      const cz = w.z + w.dirZ * center;
+      const perpX = w.dirZ;
+      const perpZ = -w.dirX;
+      const len = 1.12 + w.traveled * 0.42;
+      const alpha = 0.95 - progress * 0.25;
+      for (const sign of [-1, 1]) {
+        const dx = w.dirX + perpX * sign;
+        const dz = w.dirZ + perpZ * sign;
+        const angle = Math.atan2(dx, dz);
+        const ox = cx + perpX * sign * 0.16;
+        const oz = cz + perpZ * sign * 0.16;
+        this.fx.streak(ox, oz, angle, len * 1.08, 0.24, halo, alpha * 0.5, 0.82);
+        this.fx.streak(ox, oz, angle, len, 0.1, core, alpha, 0.9);
+      }
+      this.fx.ring(
+        w.x + w.dirX * w.traveled,
+        w.z + w.dirZ * w.traveled,
+        0.35 + progress * 0.35,
+        halo,
+        0.45 * (1 - progress * 0.5),
+        0.12,
+      );
+    }
+  }
+
   private syncEffects(effects: readonly EffectState[], time: number): void {
     const amber = this.tmpA;
     const hot = this.tmpB;
@@ -905,14 +946,11 @@ export class Stage {
           this.fx.ring(e.x, e.z, r * (0.25 + 0.3 * p), amber, 0.7 * fade, 0.11);
           break;
         case 'swordQi':
-          // 环斩剑气：暖白主环 + 琥珀扩散环 + 冷色余波，让范围与普通斩击一眼可分
+          // 释放起手闪光（真正的 X 型剑气由 syncSwordQiWaves 绘制）
           hot.copyFrom(PALETTE.warmWhite).scaleInPlace(1.5);
           amber.copyFrom(PALETTE.amberHot).scaleInPlace(1.6);
-          red.copyFrom(PALETTE.frost).scaleInPlace(1.35);
-          this.fx.disc(e.x, e.z, r * 0.86, amber, 0.16 * fade, 0.09);
-          this.fx.ring(e.x, e.z, r * (0.25 + 0.75 * p), amber, Math.min(1, fade * 1.6), 0.17);
-          this.fx.ring(e.x, e.z, r * (0.42 + 0.58 * p), hot, Math.min(1, fade * 1.3), 0.09);
-          this.fx.ring(e.x, e.z, r * (0.68 + 0.32 * p), red, 0.72 * fade, 0.12);
+          this.fx.ring(e.x, e.z, r * (0.35 + 0.85 * p), amber, Math.min(1, fade * 1.4), 0.14);
+          this.fx.ring(e.x, e.z, r * (0.2 + 0.6 * p), hot, Math.min(1, fade * 1.2), 0.1);
           break;
         case 'slam':
           hot.copyFrom(PALETTE.amberHot).scaleInPlace(1.5);
