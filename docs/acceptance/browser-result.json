@@ -5,16 +5,16 @@
     "headless": true,
     "viewport": "1440x900 (desktop) / 390x844 (mobile)"
   },
-  "startedAt": "2027-01-01T11:04:53.055Z",
+  "startedAt": "2027-01-01T13:03:09.076Z",
   "baseUrl": "http://127.0.0.1:4199",
-  "finishedAt": "2027-01-01T11:06:17.157Z",
-  "durationMs": 84102,
+  "finishedAt": "2027-01-01T13:04:50.063Z",
+  "durationMs": 100987,
   "browserVersion": "Edg/159.0.4402.72",
   "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
   "softwareRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
   "softwareFps": {
-    "snapshotFps": 4.9,
-    "rafFps": 5.4,
+    "snapshotFps": 4.5,
+    "rafFps": 4.7,
     "hp": 100,
     "engine": "Edge headless + SwiftShader (software)",
     "caveat": "仅烟雾测试，不代表 PICO 4 或硬件浏览器帧率"
@@ -42,7 +42,7 @@
           "z": 6.2,
           "yaw": 3.141592653589793,
           "upgrades": {},
-          "fps": 2.7,
+          "fps": 2.5,
           "paused": false,
           "isXR": false
         },
@@ -136,8 +136,8 @@
       "name": "记录 SwiftShader 软件渲染 FPS（仅烟雾测试）",
       "pass": true,
       "detail": {
-        "snapshotFps": 4.9,
-        "rafFps": 5.4,
+        "snapshotFps": 4.5,
+        "rafFps": 4.7,
         "hp": 100,
         "engine": "Edge headless + SwiftShader (software)",
         "caveat": "仅烟雾测试，不代表 PICO 4 或硬件浏览器帧率"
@@ -154,9 +154,9 @@
         },
         "to": {
           "x": 0,
-          "z": 5.58
+          "z": 5.37
         },
-        "deltaMeters": 0.42,
+        "deltaMeters": 0.63,
         "paused": false
       }
     },
@@ -167,13 +167,13 @@
       "detail": {
         "from": {
           "x": 0,
-          "z": 5.58
+          "z": 5.37
         },
         "to": {
-          "x": 0.84,
-          "z": 5.58
+          "x": 0.908,
+          "z": 5.37
         },
-        "deltaMeters": 0.84,
+        "deltaMeters": 0.908,
         "paused": false
       }
     },
@@ -182,14 +182,14 @@
       "name": "真实 Shift 冲刺：HUD/位移与无新增页面错误",
       "pass": true,
       "detail": {
-        "movedMeters": 0.6,
+        "movedMeters": 0.7,
         "dashBefore": {
           "width": "238.031px",
           "text": "就绪"
         },
         "dashAfter": {
-          "width": "4.03125px",
-          "text": "5.9s"
+          "width": "1.89062px",
+          "text": "6.0s"
         },
         "newPageErrors": 0
       }
@@ -247,7 +247,9 @@
         "scoreAfter": 10,
         "pausedAfter": false,
         "newPageErrors": 0,
-        "shotTaken": true
+        "shotTaken": true,
+        "maxComboSeen": 2,
+        "bannerSeen": ""
       }
     },
     {
@@ -268,7 +270,7 @@
         },
         "qiAfter": {
           "text": "5.4s",
-          "width": 24.2656,
+          "width": 23.7969,
           "wrapWidth": 240.031,
           "rowVisible": true
         },
@@ -583,8 +585,26 @@
         "bossName": "熔炉典狱长",
         "bossHp": "260 / 260",
         "enemyCount": "敌人 1",
-        "totalFlowMsIncludingFirstReward": 15717,
+        "totalFlowMsIncludingFirstReward": 16658,
         "loopLogCount": 5
+      }
+    },
+    {
+      "id": "S5.boss-feedback",
+      "name": "Boss 房真实连续攻击：连击 HUD / 升档播报 / 顿帧不破坏战斗",
+      "pass": true,
+      "detail": {
+        "hpBefore": "260 / 260",
+        "hpAfter": "218 / 260",
+        "aimed": {
+          "dist": 2.2706047999700307,
+          "wanted": -3.141592653589793
+        },
+        "damagedBoss": true,
+        "maxComboSeen": 3,
+        "bannerSeen": "连击 · 3 连击",
+        "phase": "combat",
+        "newPageErrors": 0
       }
     },
     {
@@ -601,8 +621,8 @@
           "enemies": 0,
           "score": 354,
           "seed": "777",
-          "x": 0,
-          "z": 6,
+          "x": -2.131473258404739e-18,
+          "z": 0.8430047999789733,
           "yaw": 3.141592653589793,
           "upgrades": {
             "ember_edge": 0,
@@ -618,14 +638,15 @@
             "gale_echo": 1,
             "gale_dance": 1
           },
-          "fps": 5,
+          "fps": 3.6,
           "paused": false,
-          "isXR": false
+          "isXR": false,
+          "targets": []
         },
         "texts": {
           "result-title": "胜利",
           "result-subtitle": "熔炉典狱长已被击败，回廊的余烬重归寂静。",
-          "result-time": "00:06",
+          "result-time": "00:08",
           "result-room": "第 7 / 7 层",
           "result-kills": "22",
           "result-score": "354",
@@ -671,7 +692,7 @@
               "seed": "777",
               "result": "victory",
               "room": 6,
-              "date": "2027-01-01T11:05:43.556Z"
+              "date": "2027-01-01T13:04:14.695Z"
             }
           ]
         },
@@ -719,7 +740,7 @@
       "detail": {
         "invincibleResult": true,
         "setHpResult": true,
-        "defeatLatencyMs": 3405,
+        "defeatLatencyMs": 3031,
         "phase": "defeat",
         "hp": 0,
         "title": "失败",
@@ -764,13 +785,13 @@
               "seed": "777",
               "result": "victory",
               "room": 6,
-              "date": "2027-01-01T11:05:43.556Z"
+              "date": "2027-01-01T13:04:14.695Z"
             },
             {
               "seed": "778",
               "result": "defeat",
               "room": 0,
-              "date": "2027-01-01T11:05:46.613Z"
+              "date": "2027-01-01T13:04:18.019Z"
             }
           ]
         }
@@ -802,8 +823,8 @@
       "detail": {
         "visible": true,
         "mode": "桌面",
-        "fps": "6",
-        "frame": "174.1 ms",
+        "fps": "4",
+        "frame": "234.7 ms",
         "draw": "38 meshes",
         "meshes": "38 网格 · 0 弹丸",
         "paused": true
@@ -816,14 +837,14 @@
       "detail": {
         "pausedAfterEsc": false,
         "pauseStillVisible": false,
-        "movedMeters": 0.84,
+        "movedMeters": 0.63,
         "from": {
           "x": 0,
           "z": 6
         },
         "to": {
           "x": 0,
-          "z": 5.16
+          "z": 5.37
         }
       }
     },
@@ -833,14 +854,14 @@
       "pass": true,
       "detail": {
         "paused": false,
-        "movedMeters": 0.84,
+        "movedMeters": 0.63,
         "from": {
           "x": 0,
-          "z": 5.16
+          "z": 5.37
         },
         "to": {
           "x": 0,
-          "z": 4.32
+          "z": 4.74
         }
       }
     },
@@ -1058,7 +1079,7 @@
           "z": 6.2,
           "yaw": 3.141592653589793,
           "upgrades": {},
-          "fps": 2.7,
+          "fps": 4.9,
           "paused": false,
           "isXR": false
         },
@@ -1134,7 +1155,7 @@
           "z": 6.2,
           "yaw": 3.141592653589793,
           "upgrades": {},
-          "fps": 21.9,
+          "fps": 14.3,
           "paused": false,
           "isXR": false
         },
@@ -1168,57 +1189,57 @@
     },
     {
       "file": "02-combat.png",
-      "bytes": 793564
+      "bytes": 793277
     },
     {
       "file": "03-fight.png",
-      "bytes": 851626
+      "bytes": 854867
     },
     {
       "file": "03b-sword-qi.png",
-      "bytes": 857630
+      "bytes": 879911
     },
     {
       "file": "04-reward.png",
-      "bytes": 667201
+      "bytes": 673646
     },
     {
       "file": "05-boss.png",
-      "bytes": 928054
+      "bytes": 936891
     },
     {
       "file": "06-victory.png",
-      "bytes": 639930
+      "bytes": 624901
     },
     {
       "file": "07-defeat.png",
-      "bytes": 574914
+      "bytes": 573711
     },
     {
       "file": "10-perf-panel.png",
-      "bytes": 580803
+      "bytes": 582930
     },
     {
       "file": "08-settings.png",
-      "bytes": 366638
+      "bytes": 357553
     },
     {
       "file": "08b-settings-persisted.png",
-      "bytes": 503729
+      "bytes": 504534
     },
     {
       "file": "11-xr-unsupported.png",
-      "bytes": 1090163
+      "bytes": 1090677
     },
     {
       "file": "09-mobile-title.png",
-      "bytes": 295856
+      "bytes": 295722
     }
   ],
   "verdict": "pass",
   "summary": {
-    "total": 39,
-    "passed": 39,
+    "total": 40,
+    "passed": 40,
     "failed": 0,
     "pageErrors": 0,
     "consoleErrors": 0,

@@ -1,4 +1,5 @@
 import type { EnemyState, GamePhase, RunState, UpgradeId } from '../core/types';
+import type { ComboSnapshot } from '../core/combatFeedback';
 import { ENEMY_NAMES, UPGRADES, UPGRADE_BY_ID } from '../data/content';
 import { clamp, formatTime, q, toPercent } from './dom';
 
@@ -52,6 +53,15 @@ export class Hud {
   private readonly bossName: HTMLSpanElement;
   private readonly bossHpText: HTMLSpanElement;
   private readonly flashEl: HTMLDivElement;
+  private readonly directionEl: HTMLDivElement;
+  private readonly lowHpEl: HTMLDivElement;
+  private readonly comboBadge: HTMLDivElement;
+  private readonly comboCount: HTMLSpanElement;
+  private readonly comboLabel: HTMLSpanElement;
+  private readonly comboFill: HTMLDivElement;
+  private readonly killBanner: HTMLDivElement;
+  private readonly dashBar: HTMLDivElement;
+  private readonly qiBar: HTMLDivElement;
   private readonly perfPanel: HTMLElement;
   private readonly perfFps: HTMLSpanElement;
   private readonly perfFrame: HTMLSpanElement;
@@ -67,6 +77,12 @@ export class Hud {
   private lastBossName = '';
   private flashT = 0;
   private flashKind: FlashKind = 'hurt';
+  private directionT = 0;
+  private bannerT = 0;
+  private qiPulseT = 0;
+  private dashPulseT = 0;
+  private lastComboCount = -1;
+  private lowHpActive = false;
   private toastTimer = 0;
   private perfVisible = false;
   private miniAllowed = false;
@@ -88,6 +104,15 @@ export class Hud {
     this.bossName = q<HTMLSpanElement>('boss-name');
     this.bossHpText = q<HTMLSpanElement>('boss-hp-text');
     this.flashEl = q<HTMLDivElement>('damage-flash');
+    this.directionEl = q<HTMLDivElement>('damage-direction');
+    this.lowHpEl = q<HTMLDivElement>('low-hp-vignette');
+    this.comboBadge = q<HTMLDivElement>('combo-badge');
+    this.comboCount = q<HTMLSpanElement>('combo-count');
+    this.comboLabel = q<HTMLSpanElement>('combo-label');
+    this.comboFill = q<HTMLDivElement>('combo-fill');
+    this.killBanner = q<HTMLDivElement>('kill-banner');
+    this.dashBar = this.dashFill.parentElement as HTMLDivElement;
+    this.qiBar = this.qiFill.parentElement as HTMLDivElement;
     this.perfPanel = q<HTMLElement>('perf-panel');
     this.perfFps = q<HTMLSpanElement>('perf-fps');
     this.perfFrame = q<HTMLSpanElement>('perf-frame');
@@ -127,11 +152,88 @@ export class Hud {
 
   /** 每帧调用：衰减闪光染色（纯视觉，不影响判定）。 */
   tick(dt: number): void {
-    if (this.flashT <= 0) return;
-    const rate = this.flashKind === 'hurt' ? 2.1 : 3.2;
-    this.flashT = Math.max(0, this.flashT - dt * rate);
-    const alpha = Math.pow(this.flashT, 1.25) * 0.85;
-    this.flashEl.style.opacity = alpha.toFixed(3);
+    if (this.flashT > 0) {
+      const rate = this.flashKind === 'hurt' ? 2.1 : 3.2;
+      this.flashT = Math.max(0, this.flashT - dt * rate);
+      const alpha = Math.pow(this.flashT, 1.25) * 0.85;
+      this.flashEl.style.opacity = alpha.toFixed(3);
+    }
+    if (this.directionT > 0) {
+      this.directionT = Math.max(0, this.directionT - dt);
+      if (this.directionT === 0) this.directionEl.classList.remove('is-visible');
+    }
+    if (this.bannerT > 0) {
+      this.bannerT = Math.max(0, this.bannerT - dt);
+      if (this.bannerT === 0) this.killBanner.hidden = true;
+    }
+    if (this.qiPulseT > 0) {
+      this.qiPulseT = Math.max(0, this.qiPulseT - dt);
+      if (this.qiPulseT === 0) this.qiBar.classList.remove('is-ready-pulse');
+    }
+    if (this.dashPulseT > 0) {
+      this.dashPulseT = Math.max(0, this.dashPulseT - dt);
+      if (this.dashPulseT === 0) this.dashBar.classList.remove('is-ready-pulse');
+    }
+  }
+
+  /** 连击徽标：少于 2 连隐而不显，其余按档位展示剩余时间条。 */
+  syncCombo(snap: ComboSnapshot): void {
+    const visible = snap.count >= 2;
+    this.comboBadge.hidden = !visible;
+    if (!visible) {
+      this.lastComboCount = -1;
+      return;
+    }
+    this.comboBadge.dataset.tier = String(snap.tier);
+    if (snap.count !== this.lastComboCount) {
+      this.lastComboCount = snap.count;
+      this.comboCount.textContent = String(snap.count);
+      this.comboLabel.textContent = snap.label || '连击';
+    }
+    this.comboFill.style.transform = `scaleX(${snap.remaining.toFixed(3)})`;
+  }
+
+  /** 多杀 / 升档播报，短暂显示后自动隐去。 */
+  showKillBanner(text: string): void {
+    if (!text) return;
+    this.killBanner.textContent = text;
+    this.killBanner.hidden = false;
+    // 重新触发入场动画
+    this.killBanner.style.animation = 'none';
+    void this.killBanner.offsetWidth;
+    this.killBanner.style.animation = '';
+    this.bannerT = 1.05;
+  }
+
+  /** 受击方向弧：angle 为相对玩家朝向的弧度（0 正前，正右，负左）。 */
+  showDamageDirection(angle: number | null): void {
+    if (angle === null) return;
+    const deg = (angle * 180) / Math.PI;
+    this.directionEl.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+    this.directionEl.classList.add('is-visible');
+    this.directionT = 0.9;
+  }
+
+  /** 生命低于 30% 时的持续脉动暗红边缘。 */
+  setLowHp(active: boolean): void {
+    if (active === this.lowHpActive) return;
+    this.lowHpActive = active;
+    this.lowHpEl.classList.toggle('is-active', active);
+  }
+
+  /** 技能冷却归零时的一次光晕脉冲。 */
+  pingReady(kind: 'qi' | 'dash'): void {
+    if (kind === 'qi') {
+      this.qiBar.classList.remove('is-ready-pulse');
+      void this.qiBar.offsetWidth;
+      this.qiBar.classList.add('is-ready-pulse');
+      this.qiPulseT = 0.6;
+    } else {
+      this.dashBar.classList.remove('is-ready-pulse');
+      void this.dashBar.offsetWidth;
+      this.dashBar.classList.add('is-ready-pulse');
+      this.dashPulseT = 0.6;
+    }
   }
 
   /** 每帧同步 HUD 数据。boss 为当前存活的 Boss（没有则 null）。 */
@@ -190,6 +292,16 @@ export class Hud {
   resetTransient(): void {
     this.flashT = 0;
     this.flashEl.style.opacity = '0';
+    this.directionT = 0;
+    this.directionEl.classList.remove('is-visible');
+    this.bannerT = 0;
+    this.killBanner.hidden = true;
+    this.qiPulseT = 0;
+    this.dashPulseT = 0;
+    this.qiBar.classList.remove('is-ready-pulse');
+    this.dashBar.classList.remove('is-ready-pulse');
+    this.setLowHp(false);
+    this.syncCombo({ count: 0, tier: 0, label: '', remaining: 0, maxCombo: 0 });
     this.lastTextAt = -1;
     this.upgradeList.dataset.sig = '';
   }

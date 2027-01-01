@@ -22,6 +22,9 @@ export const SOUND_NAMES = Object.freeze([
   'skill',
   'swordQi',
   'uiClick',
+  'combo',
+  'ready',
+  'lowHp',
 ] as const);
 
 export type SoundName = (typeof SOUND_NAMES)[number];
@@ -163,7 +166,7 @@ class VoiceBuilder {
     this.nodes = nodes;
     this.sources = sources;
     this.startTime = (Number.isFinite(ctx.currentTime) ? Math.max(0, ctx.currentTime) : 0) + START_LOOKAHEAD;
-    this.pitchScale = 0.96 + strength * 0.08;
+    this.pitchScale = 0.94 + strength * 0.16;
     this.gainScale = 0.55 + strength * 0.45;
   }
 
@@ -665,7 +668,7 @@ function synthUiClick(v: VoiceBuilder): void {
 }
 
 function synthSwordQi(v: VoiceBuilder): void {
-  // 环斩剑气：宽幅上扬风压 + 冷冽金属泛音，与冲刺的低频能量感区分开
+  // X 型双剑气：宽幅上扬风压 + 冷冽金属泛音，与冲刺的低频能量感区分开
   v.noise({
     duration: 0.46,
     gain: 0.28,
@@ -697,6 +700,31 @@ function synthSwordQi(v: VoiceBuilder): void {
   v.tone({ type: 'sine', frequency: 104, endFrequency: 58, duration: 0.22, gain: 0.16, attack: 0.006 });
 }
 
+/** 连击升档：两声上扬的金属泛音，力度越高音高越亮。 */
+function synthCombo(v: VoiceBuilder): void {
+  v.tone({ type: 'triangle', frequency: 587.3, endFrequency: 880, duration: 0.14, gain: 0.055, attack: 0.006 });
+  v.tone({ type: 'sine', frequency: 1174.7, endFrequency: 1760, at: 0.055, duration: 0.19, gain: 0.05, attack: 0.008, hold: 0.04 });
+  v.noise({
+    duration: 0.09,
+    gain: 0.035,
+    attack: 0.004,
+    playbackRate: 2,
+    filter: { type: 'bandpass', frequency: 3200, q: 2 },
+  });
+}
+
+/** 技能冷却完毕：一声柔和的余烬铃音，提示可再次出手。 */
+function synthReady(v: VoiceBuilder): void {
+  v.tone({ type: 'sine', frequency: 987.8, duration: 0.16, gain: 0.042, attack: 0.01, hold: 0.03 });
+  v.tone({ type: 'sine', frequency: 1480, at: 0.04, duration: 0.2, gain: 0.03, attack: 0.012 });
+}
+
+/** 低血量警示：沉闷双跳心跳，仅 HP < 30% 时按间隔触发。 */
+function synthLowHp(v: VoiceBuilder): void {
+  v.tone({ type: 'sine', frequency: 76, endFrequency: 48, duration: 0.12, gain: 0.14, attack: 0.008 });
+  v.tone({ type: 'sine', frequency: 68, endFrequency: 42, at: 0.16, duration: 0.11, gain: 0.1, attack: 0.008 });
+}
+
 const SOUND_RECIPES: Record<SoundName, (v: VoiceBuilder) => void> = {
   attack: synthAttack,
   hit: synthHit,
@@ -715,6 +743,9 @@ const SOUND_RECIPES: Record<SoundName, (v: VoiceBuilder) => void> = {
   skill: synthSkill,
   swordQi: synthSwordQi,
   uiClick: synthUiClick,
+  combo: synthCombo,
+  ready: synthReady,
+  lowHp: synthLowHp,
 };
 
 /**

@@ -749,8 +749,26 @@ async function run() {
     let after;
     let shotTaken = false;
     let heldMs = 0;
+    let maxComboSeen = 0;
+    let bannerSeen = '';
+    const readFeedback = () => page.evaluate(() => {
+      const badge = document.querySelector('[data-testid="combo-badge"]');
+      const count = document.querySelector('[data-testid="combo-count"]');
+      const banner = document.querySelector('[data-testid="kill-banner"]');
+      return {
+        comboVisible: badge ? !badge.hidden : false,
+        comboCount: count ? Number.parseInt(String(count.textContent || '0'), 10) || 0 : 0,
+        banner: banner && !banner.hidden ? String(banner.textContent || '').trim() : '',
+      };
+    });
+    const sampleFeedback = async () => {
+      const fb = await readFeedback();
+      if (fb.comboVisible && fb.comboCount > maxComboSeen) maxComboSeen = fb.comboCount;
+      if (fb.banner) bannerSeen = fb.banner;
+    };
     try {
       await sleep(1600);
+      await sampleFeedback();
       await shot(page, '03-fight.png');
       shotTaken = true;
       heldMs = 1600;
@@ -758,6 +776,7 @@ async function run() {
       while (heldMs < 7400) {
         await sleep(250);
         heldMs += 250;
+        await sampleFeedback();
         after = await getSnap(page);
         if (after.enemies < before.enemies || after.phase === 'reward') break;
       }
@@ -780,6 +799,8 @@ async function run() {
       pausedAfter: finalSnap.paused,
       newPageErrors: pageErrors.length - errBefore,
       shotTaken,
+      maxComboSeen,
+      bannerSeen,
     };
     assert(after && !after.paused, `连续攻击期间意外暂停: ${JSON.stringify(detail)}`);
     assert(killsOrClear, `真实连续按住左键后敌人数量未下降且未清房/未加分: ${JSON.stringify(detail)}`);
@@ -959,6 +980,82 @@ async function run() {
       totalFlowMsIncludingFirstReward: Date.now() - loopStart,
       loopLogCount: loopLog.length,
     };
+  });
+
+  await step('S5.boss-feedback', 'Boss 房真实连续攻击：连击 HUD / 升档播报 / 顿帧不破坏战斗', async () => {
+    const hpBefore = await readText(page, '[data-testid="boss-hp-text"]');
+    const errBefore = pageErrors.length;
+    let maxComboSeen = 0;
+    let bannerSeen = '';
+    const sample = () => page.evaluate(() => {
+      const badge = document.querySelector('[data-testid="combo-badge"]');
+      const count = document.querySelector('[data-testid="combo-count"]');
+      const banner = document.querySelector('[data-testid="kill-banner"]');
+      return {
+        comboVisible: badge ? !badge.hidden : false,
+        comboCount: count ? Number.parseInt(String(count.textContent || '0'), 10) || 0 : 0,
+        banner: banner && !banner.hidden ? String(banner.textContent || '').trim() : '',
+      };
+    });
+    await page.mouse.move(canvasBox.cx, canvasBox.cy);
+    // 仅用 debug 钩子摆正朝向，位移与攻击仍由真实键鼠完成
+    const aimAndApproach = async (rounds = 10) => {
+      let last = null;
+      for (let i = 0; i < rounds; i++) {
+        const s = await getSnap(page);
+        const t = (s.targets || []).find((e) => e.isBoss) || (s.targets || [])[0];
+        if (!t) return last;
+        const wanted = Math.atan2(t.x - s.x, t.z - s.z);
+        await page.evaluate((v) => window.__emberDebug.setYaw(v), wanted);
+        const dist = Math.hypot(t.x - s.x, t.z - s.z);
+        last = { dist, wanted };
+        if (dist <= 2.0) break;
+        await page.keyboard.down('KeyW');
+        await sleep(Math.min(420, Math.max(150, (dist - 1.8) / 2.6 * 1000)));
+        await page.keyboard.up('KeyW');
+      }
+      return last;
+    };
+    const aimed = await aimAndApproach(12);
+    await page.mouse.down({ button: 'left' });
+    try {
+      for (let i = 0; i < 28; i++) {
+        await sleep(230);
+        const fb = await sample();
+        if (fb.comboVisible && fb.comboCount > maxComboSeen) maxComboSeen = fb.comboCount;
+        if (fb.banner) bannerSeen = fb.banner;
+        if (i % 4 === 3) {
+          const s = await getSnap(page);
+          const t = (s.targets || []).find((e) => e.isBoss) || (s.targets || [])[0];
+          if (t) await page.evaluate((v) => window.__emberDebug.setYaw(v), Math.atan2(t.x - s.x, t.z - s.z));
+        }
+      }
+    } finally {
+      await page.mouse.up({ button: 'left' }).catch(() => {});
+    }
+    const hpAfter = await readText(page, '[data-testid="boss-hp-text"]');
+    const snap = await getSnap(page);
+    const parseHp = (t) => {
+      const m = /^(\d+)/.exec(String(t || ''));
+      return m ? Number.parseInt(m[1], 10) : null;
+    };
+    const beforeHp = parseHp(hpBefore);
+    const afterHp = parseHp(hpAfter);
+    const detail = {
+      hpBefore,
+      hpAfter,
+      aimed,
+      damagedBoss: beforeHp !== null && afterHp !== null && afterHp < beforeHp,
+      maxComboSeen,
+      bannerSeen,
+      phase: snap.phase,
+      newPageErrors: pageErrors.length - errBefore,
+    };
+    assert(detail.damagedBoss, `Boss 房真实攻击未造成伤害: ${JSON.stringify(detail)}`);
+    assert(maxComboSeen >= 2, `Boss 房真实连击未出现连击 HUD: ${JSON.stringify(detail)}`);
+    assert(bannerSeen.length > 0, `Boss 房真实连击未出现升档/多杀播报: ${JSON.stringify(detail)}`);
+    assert(pageErrors.length === errBefore, `Boss 房反馈产生 pageerror: ${pageErrors.slice(errBefore).map((e) => e.message).join(' | ')}`);
+    return detail;
   });
 
   // ------------------------------------------------------------------ 6. victory

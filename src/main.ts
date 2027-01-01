@@ -4,6 +4,7 @@ import { Scene } from '@babylonjs/core/scene.js';
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { RunEngine } from './core/run';
+import { CombatFeedbackTracker, damageDirectionAngle } from './core/combatFeedback';
 import { loadSave, recordRun, storeSave, updateSettings } from './core/save';
 import type { BladeContact, GameEvent, GamePhase, InputState, RunState, SaveData } from './core/types';
 import { ENEMY_NAMES, ROOM_TEMPLATES, TOTAL_ROOMS, UPGRADE_BY_ID } from './data/content';
@@ -51,6 +52,8 @@ interface EmberDebugSnapshot {
   fps: number;
   paused: boolean;
   isXR: boolean;
+  /** 仅 debug 模式填充：存活敌人位置，供真机/浏览器验收脚本真实瞄准。 */
+  targets?: { x: number; z: number; isBoss: boolean }[];
 }
 
 interface EmberDebugApi {
@@ -59,6 +62,7 @@ interface EmberDebugApi {
   setHp?: (hp: number) => boolean;
   skipToRoom?: (index: number) => boolean;
   invincible?: (enabled: boolean) => boolean;
+  setYaw?: (yaw: number) => boolean;
 }
 
 declare global {
@@ -220,6 +224,12 @@ function boot(): void {
   const aimOrigin = new Vector3();
   const aimDir = new Vector3();
   const EMPTY_CARDS: readonly VrRewardCard[] = [];
+  const feedback = new CombatFeedbackTracker();
+  let bannerText = '';
+  let bannerUntil = 0;
+  let qiWasCooling = false;
+  let dashWasCooling = false;
+  let heartbeatAt = 0;
 
   function xrLog(...args: unknown[]): void {
     if (xrDebug) console.info('[ember-xr]', ...args);
@@ -475,6 +485,12 @@ function boot(): void {
 
     overlays.closeModals();
     overlays.hideBase();
+    feedback.reset();
+    bannerText = '';
+    bannerUntil = 0;
+    qiWasCooling = false;
+    dashWasCooling = false;
+    heartbeatAt = 0;
     hud.resetTransient();
     hud.clearBoss();
     hud.setVisible(true);
@@ -518,6 +534,9 @@ function boot(): void {
     stage.setRoom(0, ROOM_TEMPLATES[0]?.pillars ?? []);
     stage.setPlayer(px, pz, yaw, pitch);
     stage.sync(null, 0, visualTime);
+    feedback.reset();
+    bannerText = '';
+    bannerUntil = 0;
     hud.resetTransient();
     hud.clearBoss();
     hud.setVisible(false);
@@ -569,10 +588,10 @@ function boot(): void {
 
   const framePlayed = new Set<SoundName>();
 
-  function playSfx(name: SoundName): void {
+  function playSfx(name: SoundName, intensity?: number): void {
     if (framePlayed.has(name)) return; // 同帧同类只播一次，避免破音
     framePlayed.add(name);
-    audio.play(name);
+    audio.play(name, intensity === undefined ? undefined : { intensity: clamp(intensity, 0, 1) });
   }
 
   /**
@@ -588,12 +607,19 @@ function boot(): void {
     let blockPulse = false;
     let parryPulse = false;
     let swordQiPulse = false;
+    let comboPulse = false;
+    let killPulse = false;
+    let banner = '';
+    let dirAngle: number | null = null;
+    const nowSec = performance.now() / 1000;
 
     for (const ev of events) {
       const snd = EVENT_SOUNDS[ev.type];
       if (ev.type === 'playerHit') {
         // playerHit.damage 是实际扣除的生命值；被完全格挡/弹反的伤害不会产生 playerHit
         if (ev.damage > 0) {
+          feedback.onPlayerHurt();
+          dirAngle = damageDirectionAngle(px, pz, yaw, ev.x, ev.z);
           playSfx('playerHit');
           flash = 'hurt';
           hurtPulse = true;
@@ -607,15 +633,34 @@ function boot(): void {
         continue;
       }
       if (ev.type === 'parry') {
+        if (!xr.isInXr) feedback.triggerHitstop(55);
         playSfx('parry');
         flash = 'parry';
         parryPulse = true;
         continue;
       }
-      if (ev.type === 'hit') hitPulse = true;
-      if (ev.type === 'crit') {
+      if (ev.type === 'hit' || ev.type === 'crit') {
+        const fb = feedback.onHit(nowSec);
         hitPulse = true;
-        critPulse = true;
+        if (ev.type === 'crit') {
+          critPulse = true;
+          if (!xr.isInXr) feedback.triggerHitstop(32);
+        }
+        if (fb.tierUp) {
+          playSfx('combo', fb.tier / 4);
+          comboPulse = true;
+          if (!banner) banner = `${fb.label} · ${fb.count} 连击`;
+        }
+        if (snd) playSfx(snd, clamp(0.45 + fb.count * 0.045, 0, 1));
+        continue;
+      }
+      if (ev.type === 'enemyDeath') {
+        const multi = feedback.onKill(nowSec);
+        if (multi) banner = multi;
+        if (!xr.isInXr) feedback.triggerHitstop(28);
+        killPulse = true;
+        if (snd) playSfx(snd);
+        continue;
       }
       if (ev.type === 'swordQi') swordQiPulse = true;
       if (snd) playSfx(snd);
@@ -623,6 +668,13 @@ function boot(): void {
 
     stage.consumeEvents(events);
     if (flash !== null) hud.flash(flash);
+    hud.syncCombo(feedback.snapshot(nowSec));
+    hud.showDamageDirection(dirAngle);
+    if (banner) {
+      bannerText = banner;
+      bannerUntil = nowSec + 1.05;
+      hud.showKillBanner(banner);
+    }
 
     if (xr.isInXr && prefs.haptics) {
       if (parryPulse) xr.pulse('both', 0.6, 80);
@@ -630,6 +682,8 @@ function boot(): void {
       else if (blockPulse) xr.pulse('left', 0.35, 50);
       else if (swordQiPulse) xr.pulse('right', 0.55, 80);
       else if (critPulse) xr.pulse('right', 0.78, 75);
+      else if (comboPulse) xr.pulse('right', 0.45, 55);
+      else if (killPulse) xr.pulse('right', 0.42, 50);
       else if (hitPulse) xr.pulse('right', 0.3, 35);
     }
   }
@@ -939,6 +993,8 @@ function boot(): void {
         boss: null,
         score: 0,
         swordQiCooldown: 0,
+        combo: undefined,
+        killBanner: undefined,
         cards: EMPTY_CARDS,
         elapsed: 0,
         kills: 0,
@@ -982,6 +1038,8 @@ function boot(): void {
       boss: boss ? { name: boss.name || ENEMY_NAMES[boss.kind], hp: boss.hp, maxHp: boss.maxHp } : null,
       score: st.stats.embers,
       swordQiCooldown: st.player.swordQiCooldown,
+      combo: feedback.snapshot(performance.now() / 1000),
+      killBanner: bannerText,
       cards,
       elapsed: st.stats.elapsed,
       kills: st.stats.kills,
@@ -1190,6 +1248,9 @@ function boot(): void {
     lastFrameTime = now;
     const dt = Math.min(0.05, rawElapsed);
     visualTime += dt;
+    const nowSec = performance.now() / 1000;
+    feedback.tick(nowSec, dt);
+    if (bannerText && nowSec > bannerUntil) bannerText = '';
 
     // XR 输入轮询（仅沉浸会话中）
     let xf: XrFrameInput | null = null;
@@ -1232,7 +1293,8 @@ function boot(): void {
           pendingVrSwing = null;
         }
         const input = gatherInput(dt, xf, vrMeleeAttack, vrMeleeSweep);
-        game.update(dt, input);
+        // 命中顿帧只放慢核心战斗判定；视觉与相机仍按真实 dt 推进（VR 中关闭顿帧以保舒适）
+        game.update(xr.isInXr ? dt : dt * feedback.timeScale(), input);
         // 立刻消费本帧事件（此时 state.events 尚未被清空）
         consumeGameEvents(state.events, true);
         consumed = true;
@@ -1264,10 +1326,34 @@ function boot(): void {
       stage.sync(state, dt, visualTime);
       hud.setPhase(state.phase);
       hud.sync(state, now, state.phase === 'combat' ? findBoss(state) : null);
+      if (state.phase === 'combat') {
+        const p = state.player;
+        hud.syncCombo(feedback.snapshot(nowSec));
+        const qiCooling = p.swordQiCooldown > 0.001;
+        if (qiWasCooling && !qiCooling) {
+          hud.pingReady('qi');
+          audio.play('ready', { intensity: 0.8 });
+        }
+        qiWasCooling = qiCooling;
+        const dashCooling = p.skillCooldown > 0.001;
+        if (dashWasCooling && !dashCooling) hud.pingReady('dash');
+        dashWasCooling = dashCooling;
+        const low = p.hp > 0 && p.hp / p.maxHp < 0.3;
+        hud.setLowHp(low);
+        if (low && visualTime - heartbeatAt >= 1.2) {
+          heartbeatAt = visualTime;
+          audio.play('lowHp', { intensity: 0.7 });
+        }
+      } else {
+        qiWasCooling = false;
+        dashWasCooling = false;
+        hud.setLowHp(false);
+      }
     } else {
       // 大厅：没有 engine，只展示空竞技场 + 余烬
       stage.setPlayer(px, pz, yaw, pitch);
       stage.sync(null, dt, visualTime);
+      hud.setLowHp(false);
     }
 
     if (xr.isInXr) {
@@ -1349,6 +1435,7 @@ function boot(): void {
             fps: Math.round(fpsSmooth * 10) / 10,
             paused,
             isXR: xr.isInXr,
+            ...(debugEnabled ? { targets: st.enemies.map((e) => ({ x: e.x, z: e.z, isBoss: e.isBoss })) } : {}),
           };
         }
         return {
@@ -1404,6 +1491,13 @@ function boot(): void {
       api.invincible = (enabled: boolean): boolean => {
         if (!game || lobby) return false;
         game.debugSetInvincible(enabled === true);
+        return true;
+      };
+      api.setYaw = (value: number): boolean => {
+        if (!game || lobby || !Number.isFinite(value)) return false;
+        game.state.player.yaw = value;
+        yaw = value;
+        pendingYaw = 0;
         return true;
       };
     }

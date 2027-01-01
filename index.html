@@ -51,7 +51,14 @@
         </div>
 
         <div id="crosshair" data-testid="crosshair" class="crosshair" aria-hidden="true"><i></i><i></i></div>
+        <div id="damage-direction" data-testid="damage-direction" class="damage-direction" aria-hidden="true"></div>
         <div id="damage-flash" data-testid="damage-flash" class="damage-flash" aria-hidden="true"></div>
+        <div id="low-hp-vignette" data-testid="low-hp-vignette" class="low-hp-vignette" aria-hidden="true"></div>
+        <div id="combo-badge" data-testid="combo-badge" class="combo-badge" hidden aria-live="off">
+          <div class="combo-line"><span id="combo-count" data-testid="combo-count" class="combo-count">0</span><span id="combo-label" data-testid="combo-label" class="combo-label">连击</span></div>
+          <div class="combo-meter"><div id="combo-fill" data-testid="combo-fill" class="combo-fill"></div></div>
+        </div>
+        <div id="kill-banner" data-testid="kill-banner" class="kill-banner" hidden aria-live="polite"></div>
         <div id="hint-bar" data-testid="hint-bar" class="hint-bar">WASD 移动 · 鼠标瞄准 · 左键攻击 · 右键格挡/弹反 · Shift 冲刺 · Q 剑气 · Esc 暂停</div>
       </div>
 

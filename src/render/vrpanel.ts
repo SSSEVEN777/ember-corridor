@@ -61,6 +61,10 @@ export interface VrPanelModel {
   readonly score: number;
   /** 剑气冷却剩余秒数；0 表示就绪。可选，用于 VR 面板底部提示。 */
   readonly swordQiCooldown?: number;
+  /** 当前连击数（≥2 显示）与档位文案。 */
+  readonly combo?: { readonly count: number; readonly label: string };
+  /** 短暂的多杀 / 升档播报文案。 */
+  readonly killBanner?: string;
   readonly cards: readonly VrRewardCard[];
   readonly elapsed: number;
   readonly kills: number;
@@ -458,6 +462,18 @@ export class VrPanel {
       const ready = m.swordQiCooldown <= 0.0001;
       ctx.fillStyle = ready ? C.amberHot : C.muted;
       ctx.fillText(ready ? '剑气 就绪（按扳机释放）' : `剑气 ${m.swordQiCooldown.toFixed(1)}s`, 660, 98, 330);
+    }
+    if (m.combo && m.combo.count >= 2) {
+      this.font(30, '800');
+      ctx.fillStyle = C.amberHot;
+      ctx.fillText(`${m.combo.count} ${m.combo.label || '连击'}`, 30, 98, 180);
+    }
+    if (m.killBanner) {
+      this.font(40, '800', 'Georgia, "Songti SC", serif');
+      ctx.textAlign = 'center';
+      ctx.fillStyle = C.warmWhite;
+      ctx.fillText(m.killBanner, TEX_W / 2, 142, 400);
+      ctx.textAlign = 'left';
     }
   }
 
