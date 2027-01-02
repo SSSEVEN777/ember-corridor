@@ -54,6 +54,14 @@ const DEFAULT_PITCH = 0;
 export const DESKTOP_EYE_HEIGHT = 1.6;
 export const PITCH_LIMIT = 1.1;
 
+/** 敌人脚下存在感光环半径（米），略大于碰撞半径。 */
+const PRESENCE_RADIUS: Record<EnemyKind, number> = {
+  stalker: 0.82,
+  cinder: 0.95,
+  warden: 1.1,
+  boss: 2.0,
+};
+
 interface EnemySlot {
   visual: EnemyVisual;
   barBg: Mesh | null;
@@ -591,7 +599,19 @@ export class Stage {
       slot.spawnT = Math.min(1, slot.spawnT + dt * 4.5);
       const hoverBob = e.kind === 'cinder' ? Math.sin(time * 2.1 + e.id * 1.7) * 0.09 : 0;
       const idleY = e.kind === 'boss' ? Math.sin(time * 1.3) * 0.03 : 0;
-      visual.root.position.set(e.x, visual.hover + hoverBob + idleY, e.z);
+      // 蓄力时向后「收力」、出手后的 recover 阶段向前「扑出」：纯视觉位移，不碰逻辑坐标与碰撞
+      const recoverDur = Math.max(0.001, e.recoverRemaining > 0 ? e.recoverRemaining : 0.001);
+      const lungeK = e.state === 'recover' ? Math.max(0, 1 - recoverDur / 0.45) : 0;
+      const pushZ =
+        (e.state === 'windup' ? -0.2 * prog : 0) +
+        (e.state === 'recover' ? 0.26 * lungeK : 0) +
+        (e.state === 'stagger' ? -0.1 : 0);
+      const runBob = e.kind === 'stalker' && e.state === 'chase' ? Math.abs(Math.sin(time * 9 + e.id)) * 0.06 : 0;
+      visual.root.position.set(
+        e.x + Math.sin(e.yaw) * pushZ,
+        visual.hover + hoverBob + idleY + runBob,
+        e.z + Math.cos(e.yaw) * pushZ,
+      );
       visual.root.rotation.y = e.yaw;
       // 前倾 / 后仰（只动轻微 pitch，不破坏朝向）
       let lean = 0;
@@ -620,7 +640,9 @@ export class Stage {
       const base = visual.base;
       const flash = slot.hitFlash;
       const glowBoost = e.isBoss && e.phase === 2 ? 1.45 + 0.2 * Math.sin(time * 9) : 1;
-      for (const g of GROUPS) this.applyGroupFeedback(mats[g], base[g], g, {
+      for (const g of GROUPS) {
+        const mat = mats[g];
+        if (mat) this.applyGroupFeedback(mat, base[g], g, {
         flash,
         frozen,
         slowed,
@@ -629,6 +651,7 @@ export class Stage {
         windup,
         time,
       });
+      }
 
       // 世界血条
       if (slot.barBg && slot.barFill) {
@@ -646,6 +669,18 @@ export class Stage {
 
       // 预警圈
       if (windup && e.pendingAttack) this.drawTelegraph(e, time, prog);
+
+      // 脚下存在感光环：随呼吸微弱脉动，让敌人「立」在地面上；蓄力时转为琥珀色示警
+      const presenceR = PRESENCE_RADIUS[e.kind];
+      const presAlpha = windup ? 0.38 : 0.12 + 0.05 * Math.sin(time * 2.4 + e.id * 1.7);
+      this.fx.ring(
+        e.x,
+        e.z,
+        presenceR * (1 + (windup ? 0.08 * Math.sin(time * 20) : 0)),
+        this.tmpGlow(windup ? PALETTE.amber : PALETTE.darkRed, windup ? 1.5 : 1.7),
+        presAlpha,
+        0.04,
+      );
 
       // 灼烧火星（小圆点，随时间抖动）
       if (burning) {
@@ -688,6 +723,9 @@ export class Stage {
     this.tmpB.copyFrom(c).scaleInPlace(k);
     return this.tmpB;
   };
+
+  /** 从某点指向玩家（≈相机）的水平朝向角，供竖立冲击环转向观察者。 */
+  private readonly facingYaw = (x: number, z: number): number => Math.atan2(this.px - x, this.pz - z);
 
   private applyGroupFeedback(
     mat: StandardMaterial,
@@ -918,50 +956,69 @@ export class Stage {
           hot.copyFrom(PALETTE.warmWhite).scaleInPlace(1.5);
           amber.copyFrom(PALETTE.amberHot).scaleInPlace(1.3);
           this.fx.ring(e.x, e.z, r * (0.55 + 0.7 * p), amber, Math.min(1, fade * 1.6), 0.1);
+          // 切口火花：从命中点向上炸开的短促火星 + 一圈面向玩家的薄气浪
+          this.fx.burst(e.x, e.z, 5, 0.1, 0.5 + 0.45 * p, 0.045, hot, 0.95 * fade, 0.9, -0.6, e.id * 1.3);
+          this.fx.wall(e.x, e.z, r * (0.3 + 0.45 * p), amber, 0.75 * fade, 1.0, this.facingYaw(e.x, e.z));
           break;
         case 'crit':
           hot.copyFrom(PALETTE.warmWhite).scaleInPlace(1.9);
+          amber.copyFrom(PALETTE.amberHot).scaleInPlace(1.5);
           this.fx.ring(e.x, e.z, r * (0.7 + 0.9 * p), hot, Math.min(1, fade * 1.8), 0.11);
           this.fx.disc(e.x, e.z, r * (0.5 + 0.4 * p), hot, 0.25 * fade, 0.09);
+          this.fx.burst(e.x, e.z, 9, 0.08, 0.9 + 0.8 * p, 0.06, amber, fade, 1.0, -0.7, e.id);
+          this.fx.burst(e.x, e.z, 6, 0.2, 0.7 + 0.6 * p, 0.04, hot, 0.8 * fade, 0.12, 0, e.id * 0.6);
+          this.fx.wall(e.x, e.z, r * (0.45 + 0.9 * p), hot, 0.85 * fade, 1.05, this.facingYaw(e.x, e.z));
           break;
         case 'burn':
           amber.copyFrom(PALETTE.amberHot).scaleInPlace(1.4);
-          this.fx.disc(e.x, e.z, 0.26 + 0.3 * p, amber, 0.5 * fade, 0.35 + p * 0.4);
+          // 灼烧：向上飘升并收束的火点，而不是原地一张贴纸
+          this.fx.disc(e.x, e.z, 0.3 * (1 - p * 0.55), amber, 0.55 * fade, 0.35 + p * 1.25);
+          this.fx.disc(e.x + 0.12, e.z - 0.08, 0.18 * (1 - p * 0.5), amber, 0.4 * fade, 0.25 + p * 1.0);
           break;
         case 'explosion':
           hot.copyFrom(PALETTE.amberHot).scaleInPlace(1.5);
           amber.copyFrom(PALETTE.amber).scaleInPlace(1.3);
           this.fx.disc(e.x, e.z, r * (0.5 + 0.5 * p), amber, 0.5 * fade, 0.1);
           this.fx.ring(e.x, e.z, r * (0.35 + 0.75 * p), hot, Math.min(1, fade * 1.5), 0.12);
+          this.fx.burst(e.x, e.z, 10, 0.15, r * (0.5 + 0.6 * p), 0.07, hot, 0.9 * fade, 0.5, -0.35, e.id);
           break;
         case 'parry':
           amber.copyFrom(PALETTE.frost).scaleInPlace(1.6);
           this.fx.ring(e.x, e.z, r * (0.4 + 0.9 * p), amber, Math.min(1, fade * 1.8), 0.12);
           this.fx.ring(e.x, e.z, r * (0.2 + 0.5 * p), amber, Math.min(1, fade * 1.3), 0.13);
           this.fx.disc(e.x, e.z, r * (0.5 + 0.3 * p), amber, 0.22 * fade, 0.1);
+          // 霜蓝气浪：竖立环面正对玩家 + 四散冰晶火星
+          this.fx.wall(e.x, e.z, r * (0.6 + 0.9 * p), amber, 0.9 * fade, 1.15, this.facingYaw(e.x, e.z));
+          this.fx.wall(e.x, e.z, r * (0.35 + 0.6 * p), this.tmpA.copyFrom(PALETTE.warmWhite).scaleInPlace(1.6), 0.6 * fade, 1.15, this.facingYaw(e.x, e.z));
+          this.fx.burst(e.x, e.z, 8, 0.15, 0.8 + 0.5 * p, 0.05, amber, fade, 1.1, 0, e.id);
           break;
         case 'block':
           hot.copyFrom(PALETTE.amber).scaleInPlace(1.2);
           this.fx.ring(e.x, e.z, r * (0.4 + 0.45 * p), hot, 0.8 * fade, 0.11);
+          this.fx.wall(e.x, e.z, r * (0.4 + 0.4 * p), hot, 0.55 * fade, 1.05, this.facingYaw(e.x, e.z));
           break;
         case 'playerHurt':
           red.copyFrom(PALETTE.darkRed).scaleInPlace(1.5);
           this.fx.ring(e.x, e.z, r * (0.4 + 0.5 * p), red, 0.85 * fade, 0.11);
+          this.fx.wall(e.x, e.z, r * (0.5 + 0.6 * p), red, 0.6 * fade, 1.1, this.facingYaw(e.x, e.z));
           break;
         case 'skillStart':
           amber.copyFrom(PALETTE.frost).scaleInPlace(1.3);
           this.fx.ring(e.x, e.z, r * (0.5 + 0.4 * p), amber, 0.8 * fade, 0.1);
+          this.fx.burst(e.x, e.z, 6, 0.3, 0.6, 0.04, amber, 0.7 * fade, 0.2, 0, e.id);
           break;
         case 'skillEnd':
           amber.copyFrom(PALETTE.frost).scaleInPlace(1.3);
           hot.copyFrom(PALETTE.amberHot).scaleInPlace(1.4);
           this.fx.ring(e.x, e.z, r * (0.7 + 0.3 * p), amber, 0.75 * fade, 0.1);
           this.fx.ring(e.x + (e.x - this.px) * -0.15, e.z + (e.z - this.pz) * -0.15, r * (0.4 + 0.3 * p), hot, 0.6 * fade, 0.095);
+          this.fx.burst(e.x, e.z, 8, 0.25, 0.7 + 0.4 * p, 0.05, amber, 0.8 * fade, 0.25, 0, e.id);
           break;
         case 'freeze':
           amber.copyFrom(PALETTE.frost).scaleInPlace(1.4);
           this.fx.ring(e.x, e.z, r * (0.45 + 0.55 * p), amber, 0.9 * fade, 0.1);
           this.fx.ring(e.x, e.z, r * (0.25 + 0.3 * p), amber, 0.7 * fade, 0.11);
+          this.fx.burst(e.x, e.z, 7, 0.2, 0.8 + 0.5 * p, 0.05, amber, 0.85 * fade, 1.0, -0.5, e.id);
           break;
         case 'swordQi':
           // 释放起手闪光（真正的 X 型剑气由 syncSwordQiWaves 绘制）
@@ -969,6 +1026,7 @@ export class Stage {
           amber.copyFrom(PALETTE.amberHot).scaleInPlace(1.6);
           this.fx.ring(e.x, e.z, r * (0.35 + 0.85 * p), amber, Math.min(1, fade * 1.4), 0.14);
           this.fx.ring(e.x, e.z, r * (0.2 + 0.6 * p), hot, Math.min(1, fade * 1.2), 0.1);
+          this.fx.wall(e.x, e.z, r * (0.4 + 0.7 * p), hot, 0.7 * fade, 1.05, this.facingYaw(e.x, e.z));
           break;
         case 'deflect':
           // 盾面弹刀：金白色同心环 + 中心闪斑，读作「金属碰撞的火花」
@@ -977,9 +1035,13 @@ export class Stage {
           this.fx.ring(e.x, e.z, r * (0.45 + 0.5 * p), hot, Math.min(1, fade * 2), 0.2);
           this.fx.ring(e.x, e.z, r * (0.25 + 0.35 * p), amber, Math.min(1, fade * 1.6), 0.16);
           this.fx.disc(e.x, e.z, r * (0.2 + 0.25 * p), hot, 0.35 * fade, 0.1);
+          // 朝玩家方向扇形溅射的火花 + 正对玩家的盾面气浪
+          const fyaw = this.facingYaw(e.x, e.z);
+          this.fx.burst(e.x, e.z, 7, 0.12, 0.9 + 0.6 * p, 0.05, hot, fade, 1.15, -0.25, fyaw - 0.9);
+          this.fx.wall(e.x, e.z, r * (0.5 + 0.7 * p), hot, 0.9 * fade, 1.15, fyaw);
           break;
         case 'finisher':
-          // 烈焰回旋斩：暗红火盘扩散 + 双层金白冲击环，覆盖整个半径
+          // 烈焰回旋斩：暗红火盘扩散 + 双层金白冲击环 + 一圈向外窜起的火舌 + 正对玩家的气浪
           hot.copyFrom(PALETTE.warmWhite).scaleInPlace(1.7);
           amber.copyFrom(PALETTE.amberHot).scaleInPlace(1.6);
           red.copyFrom(PALETTE.darkRed).scaleInPlace(1.4);
@@ -987,12 +1049,16 @@ export class Stage {
           this.fx.ring(e.x, e.z, r * (0.2 + 0.85 * p), amber, Math.min(1, fade * 1.8), 0.14);
           this.fx.ring(e.x, e.z, r * (0.1 + 0.6 * p), hot, Math.min(1, fade * 1.5), 0.13);
           this.fx.ring(e.x, e.z, 0.8 + p * r * 0.5, hot, Math.min(1, fade * 1.2), 0.15);
+          this.fx.burst(e.x, e.z, 14, r * (0.15 + 0.55 * p), r * 0.5, 0.16, amber, Math.min(1, fade * 1.4), 0.75, -0.5, p * 1.2);
+          this.fx.burst(e.x, e.z, 10, r * (0.1 + 0.7 * p), r * 0.35, 0.06, hot, 0.85 * fade, 0.14, 0, -p * 0.9);
+          this.fx.wall(e.x, e.z, r * (0.4 + 0.8 * p), amber, 0.7 * fade, 1.25, this.facingYaw(e.x, e.z));
           break;
         case 'slam':
           hot.copyFrom(PALETTE.amberHot).scaleInPlace(1.5);
           red.copyFrom(PALETTE.darkRed).scaleInPlace(1.5);
           this.fx.disc(e.x, e.z, r * (0.55 + 0.5 * p), hot, 0.4 * fade, 0.1);
           this.fx.ring(e.x, e.z, r * (0.5 + 0.6 * p), red, Math.min(1, fade * 1.5), 0.13);
+          this.fx.burst(e.x, e.z, 12, r * (0.2 + 0.4 * p), r * 0.45, 0.09, hot, 0.8 * fade, 0.5, -0.3, e.id);
           break;
         case 'phase':
           hot.copyFrom(PALETTE.amberHot).scaleInPlace(1.7);
@@ -1000,16 +1066,22 @@ export class Stage {
           this.fx.ring(e.x, e.z, r * (0.3 + 0.85 * p), hot, Math.min(1, fade * 1.6), 0.12);
           this.fx.ring(e.x, e.z, r * (0.6 + 0.4 * p), red, Math.min(1, fade * 1.4), 0.11);
           this.fx.disc(e.x, e.z, r * (0.4 + 0.5 * p), hot, 0.25 * fade, 0.09);
+          this.fx.burst(e.x, e.z, 12, r * (0.2 + 0.5 * p), r * 0.6, 0.1, hot, 0.9 * fade, 1.0, -0.45, e.id);
+          this.fx.wall(e.x, e.z, r * (0.5 + 0.8 * p), hot, 0.6 * fade, 1.6, this.facingYaw(e.x, e.z));
           break;
         case 'death':
           amber.copyFrom(PALETTE.amberHot).scaleInPlace(1.5);
           red.copyFrom(PALETTE.darkRed).scaleInPlace(1.5);
           this.fx.disc(e.x, e.z, r * (0.4 + 0.55 * p), red, 0.5 * fade, 0.085);
           this.fx.ring(e.x, e.z, r * (0.35 + 0.95 * p), amber, Math.min(1, fade * 1.5), 0.11);
+          // 死亡爆散：余烬向上升腾 + 向四周飞散的火星
+          this.fx.burst(e.x, e.z, 9, 0.15, 0.9 + 0.9 * p, 0.06, amber, fade, 0.9 + p * 0.5, -0.75, e.id);
+          this.fx.burst(e.x, e.z, 6, 0.2, 0.8 + 0.7 * p, 0.045, hot, 0.8 * fade, 0.15, 0, e.id * 0.7);
           break;
         case 'heal':
           hot.copyFrom(PALETTE.amberHot).scaleInPlace(1.2);
           this.fx.ring(e.x, e.z, r * (0.4 + 0.5 * p), hot, 0.8 * fade, 0.09);
+          this.fx.burst(e.x, e.z, 6, 0.3, 0.6, 0.04, this.tmpA.copyFrom(PALETTE.amberHot).scaleInPlace(1.2), 0.6 * fade, 0.5 + p * 0.9, -0.9, e.id);
           break;
         default:
           amber.copyFrom(PALETTE.amber);

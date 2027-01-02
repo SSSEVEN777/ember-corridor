@@ -93,7 +93,10 @@
           <div class="hud-block hud-vitals">
             <div class="hp-row">
               <span class="hud-label">生命</span>
-              <div class="bar hp-bar"><div id="hp-fill" data-testid="hp-fill" class="bar-fill hp-fill" style="width: 100%"></div></div>
+              <div class="bar hp-bar">
+                <div id="hp-ghost" data-testid="hp-ghost" class="bar-fill hp-ghost" style="width: 100%"></div>
+                <div id="hp-fill" data-testid="hp-fill" class="bar-fill hp-fill" style="width: 100%"></div>
+              </div>
               <span id="hp-text" data-testid="hp-text" class="hud-value">100 / 100</span>
             </div>
             <div class="hp-row dash-row">
@@ -115,6 +118,11 @@
           <div class="hud-block hud-center">
             <div id="room-label" data-testid="room-label" class="room-label">第 1 / 7 层 · 余烬前厅</div>
             <div class="hud-sub"><span id="enemy-count" data-testid="enemy-count" class="enemy-count">敌人 0</span></div>
+            <div class="hud-meta">
+              <span id="run-time" data-testid="run-time" class="hud-meta-item">00:00</span>
+              <span class="hud-meta-dot" aria-hidden="true">·</span>
+              <span id="run-kills" data-testid="run-kills" class="hud-meta-item">击杀 0</span>
+            </div>
           </div>
           <div class="hud-block hud-right">
             <div class="score-row"><span class="hud-label">余烬</span><span id="score-value" data-testid="score-value" class="score-value">0</span></div>
@@ -131,6 +139,7 @@
         </div>
 
         <div id="crosshair" data-testid="crosshair" class="crosshair" aria-hidden="true"><i></i><i></i></div>
+        <div id="hit-marker" data-testid="hit-marker" class="hit-marker" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <div id="damage-direction" data-testid="damage-direction" class="damage-direction" aria-hidden="true"></div>
         <div id="damage-flash" data-testid="damage-flash" class="damage-flash" aria-hidden="true"></div>
         <div id="low-hp-vignette" data-testid="low-hp-vignette" class="low-hp-vignette" aria-hidden="true"></div>

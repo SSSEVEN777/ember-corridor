@@ -22,10 +22,11 @@ import {
   type RoomTheme,
 } from './materials';
 
-type MatGroupKey = 'body' | 'accent' | 'glow';
-type PartGroupKey = MatGroupKey | 'gem';
-const GROUPS: readonly MatGroupKey[] = ['body', 'accent', 'glow'];
-const PART_GROUPS: readonly PartGroupKey[] = ['body', 'accent', 'glow', 'gem'];
+/** body = 主甲/躯干，accent = 副色（甲片/布料），glow = 余烬自发光，gem = 霜蓝封印/冰晶自发光。 */
+type MatGroupKey = 'body' | 'accent' | 'glow' | 'gem';
+type PartGroupKey = MatGroupKey;
+const GROUPS: readonly MatGroupKey[] = ['body', 'accent', 'glow', 'gem'];
+const PART_GROUPS: readonly PartGroupKey[] = GROUPS;
 
 interface PartSpec {
   group: PartGroupKey;
@@ -673,6 +674,47 @@ export function buildArena(scene: Scene, roomIndex: number, obstacles: readonly 
   addWallBox(8.0, 1.2, 1.6, 0, 6.55, -10.1);
   addWallBox(0.6, 7.4, 0.5, -4.4, 3.7, -9.9);
   addWallBox(0.6, 7.4, 0.5, 4.4, 3.7, -9.9);
+  // ---- 顶部：井格梁 + 垂链；墙面：旗帜基座、火把托架；地面：四角碎石 ----
+  for (const z of [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5]) addWallBox(19.4, 0.5, 0.5, 0, 8.62, z);
+  for (const x of [-4.6, 0, 4.6]) addWallBox(0.5, 0.5, 19.4, x, 8.62, 0);
+  for (const side of [-1, 1]) {
+    for (const z of [-4.5, 1.5]) {
+      // 垂链：梁下到 5.9m，末端挂钩
+      const chain = MeshBuilder.CreateCylinder('w', { diameter: 0.1, height: 2.4, tessellation: 6 }, scene);
+      chain.position.set(side * 4.6, 7.2, z);
+      wallParts.push(chain);
+      const hook = MeshBuilder.CreateTorus('w', { diameter: 0.34, thickness: 0.07, tessellation: 12 }, scene);
+      hook.position.set(side * 4.6, 5.85, z);
+      hook.rotation.x = Math.PI / 2;
+      wallParts.push(hook);
+    }
+    for (const z of [-4.35, 0, 4.35]) {
+      // 旗帜下的石基座（奇数房间中段无旗，基座保留以维持节奏）
+      addWallBox(0.7, 1.5, 1.3, side * (half + 0.5), 0.75, z);
+      addWallBox(0.9, 0.18, 1.5, side * (half + 0.5), 1.59, z);
+    }
+    for (const z of [-8.2, 8.2]) {
+      // 火把托架：斜出的铁臂
+      addWallBox(0.6, 0.1, 0.1, side * (half + 0.4), 3.25, z);
+      addWallBox(0.1, 0.4, 0.1, side * (half + 0.25), 3.45, z);
+    }
+  }
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      // 四角碎石堆：三块错位的矮石，贴墙角不进入战斗区
+      const rubble = [
+        [1.1, 0.55, 0.9, 8.1, 0.27, 8.1, 0.3],
+        [0.7, 0.4, 0.6, 7.6, 0.2, 8.3, -0.5],
+        [0.6, 0.9, 0.5, 8.35, 0.45, 7.5, 0.9],
+      ] as const;
+      for (const [w, h, d, x, y, z, ry] of rubble) {
+        const m = MeshBuilder.CreateBox('w', { width: w, height: h, depth: d }, scene);
+        m.position.set(sx * x, y, sz * z);
+        m.rotation.y = ry * sx * sz;
+        wallParts.push(m);
+      }
+    }
+  }
   const walls = mergeWithMaterial(scene, wallParts, 'arena-walls', wallMat, root);
 
   // 发光条带：侧墙竖缝 + 熔炉门面 + 顶部横带（合并为一个发光网格）
@@ -767,7 +809,34 @@ export function buildArena(scene: Scene, roomIndex: number, obstacles: readonly 
   addGlowBox(7.6, 0.16, 0.2, 0, 6.0, -9.4);
   // 近墙（入口侧）一道暗红门槛光带
   addGlowBox(6.4, 0.14, 0.12, 0, 0.2, half + 0.98);
+  // ---- 火把火焰、垂链挂钩余烬、墙脚灯带、远墙两侧竖光带、近墙旗帜横杆 ----
+  for (const side of [-1, 1]) {
+    for (const z of [-8.2, 8.2]) {
+      addGlowBox(0.26, 0.46, 0.26, side * (half + 0.25), 3.9, z);
+      addGlowBox(0.14, 0.7, 0.14, side * (half + 0.25), 4.1, z);
+    }
+    for (const z of [-4.5, 1.5]) addGlowBox(0.14, 0.14, 0.14, side * 4.6, 5.62, z);
+    addGlowBox(0.1, 0.07, 26, side * (half + 0.68), 0.38, 0);
+    addGlowBox(0.14, 5.2, 0.12, side * 6.6, 2.9, -9.55);
+    addGlowBox(1.95, 0.07, 0.07, side * 5.2, 6.0, half + 1.28);
+    // 地面裂缝：贴墙的赤热熔缝（随机节奏、不进战斗区）
+    for (const [z, len] of [[-6.3, 2.6], [-1.2, 1.8], [3.4, 2.2], [7.1, 1.4]] as const) {
+      addGlowBox(0.1, 0.02, len, side * (half - 0.9), 0.012, z);
+      addGlowBox(len * 0.6, 0.02, 0.1, side * (half - 1.3), 0.012, z + len * 0.35);
+    }
+  }
+  // 顶部中央发光环（梁下悬挂的吊灯环）
+  const crown = MeshBuilder.CreateTorus('g', { diameter: 6.2, thickness: 0.12, tessellation: 36 }, scene);
+  crown.position.set(0, 8.3, 0);
+  glowParts.push(crown);
+  const crownInner = MeshBuilder.CreateTorus('g', { diameter: 4.6, thickness: 0.07, tessellation: 32 }, scene);
+  crownInner.position.set(0, 8.55, 0);
+  glowParts.push(crownInner);
   const glow = mergeWithMaterial(scene, glowParts, 'arena-glow', glowMaterial, root);
+  // 火把光晕（叠加平面，随火把位置）
+  for (const side of [-1, 1]) {
+    for (const z of [-8.2, 8.2]) addHalo(2.2, side * (half + 0.3), 3.95, z);
+  }
 
   // 障碍物：同材质件合并（最多 2 个网格：body+accent 合并为受光网格，glow 合并为发光网格）
   const obBodyParts: Mesh[] = [];
@@ -894,9 +963,9 @@ export function buildArena(scene: Scene, roomIndex: number, obstacles: readonly 
 
 /** 各敌人血量条 / 伤害数字使用的视觉顶部高度（米）。 */
 export const ENEMY_TOPS: Record<EnemyKind, number> = {
-  stalker: 1.15,
+  stalker: 1.3,
   cinder: 2.55,
-  warden: 2.6,
+  warden: 2.7,
   boss: 4.3,
 };
 
@@ -941,6 +1010,27 @@ function buildStalker(kit: PartKit): void {
   kit.sphere('glow', 0.1, [-0.13, 0.77, 0.86], [1, 0.62, 0.7]);
   kit.sphere('glow', 0.1, [0.13, 0.77, 0.86], [1, 0.62, 0.7]);
   kit.sphere('glow', 0.1, [0, 0.6, 1.1], [1, 0.35, 1.4]);
+  // 张开的下颚与獠牙：让头部读成「猎犬」而不是一颗球
+  kit.box('accent', [0.3, 0.09, 0.34], [0, 0.5, 0.9], [0.22, 0, 0]);
+  for (const s of [-1, 1]) {
+    kit.cone('glow', 0.0, 0.05, 0.16, [s * 0.1, 0.52, 1.06], [Math.PI, 0, 0], 5);
+    kit.cone('glow', 0.0, 0.04, 0.12, [s * 0.16, 0.54, 0.98], [Math.PI, 0, 0], 5);
+  }
+  // 向后掠的头角 + 背脊刀：拉长剪影
+  kit.cone('body', 0.02, 0.14, 0.56, [-0.24, 0.9, 0.5], [-1.0, 0, 0.45], 6);
+  kit.cone('body', 0.02, 0.14, 0.56, [0.24, 0.9, 0.5], [-1.0, 0, -0.45], 6);
+  kit.box('body', [0.04, 0.2, 0.9], [0, 1.0, -0.08], [0.12, 0, 0]);
+  // 侧腹肋甲 ×3 与腿部余烬血管
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      kit.box('body', [0.05, 0.26, 0.09], [s * 0.6, 0.56, 0.24 - i * 0.26], [0, 0, s * 0.32]);
+    }
+    kit.box('glow', [0.03, 0.28, 0.03], [s * 0.36, 0.3, 0.4], [0.16, 0, s * 0.1]);
+    kit.box('glow', [0.03, 0.3, 0.03], [s * 0.36, 0.32, -0.4], [-0.2, 0, s * 0.1]);
+  }
+  // 尾刺
+  kit.cone('glow', 0.0, 0.08, 0.2, [0, 0.78, -0.92], [-0.6, 0, 0], 5);
+  kit.cone('glow', 0.0, 0.07, 0.18, [0, 0.88, -1.12], [-0.9, 0, 0], 5);
 }
 
 function buildCinder(kit: PartKit): void {
@@ -974,6 +1064,21 @@ function buildCinder(kit: PartKit): void {
   kit.cone('body', 0.5, 0.14, 0.34, [0, 0.06, 0], [Math.PI, 0, 0], 10);
   kit.sphere('glow', 0.36, [0, 0.12, 0], [1, 0.72, 1]);
   kit.torus('glow', 0.82, 0.035, [0, 0.1, 0], [Math.PI / 2, 0, 0]);
+  // 兜帽前檐 + 肩刺：压住面部阴影，让轮廓更尖锐
+  kit.torus('accent', 1.02, 0.08, [0, 1.9, 0.08], [Math.PI / 2 - 0.3, 0, 0]);
+  kit.cone('accent', 0.0, 0.16, 0.5, [-0.6, 1.9, -0.05], [0.1, 0, 0.45], 6);
+  kit.cone('accent', 0.0, 0.16, 0.5, [0.6, 1.9, -0.05], [0.1, 0, -0.45], 6);
+  // 袍摆分层：中层罩袍 + 下摆硬边环 + 前腰垂坠
+  kit.cone('body', 0.52, 0.78, 0.56, [0, 0.98, 0], undefined, 12);
+  kit.torus('accent', 0.98, 0.05, [0, 0.09, 0], [Math.PI / 2, 0, 0]);
+  for (let i = -1; i <= 1; i++) kit.cone('accent', 0.02, 0.08, 0.5, [i * 0.16, 0.78, 0.4], [0.18, 0, 0], 5);
+  // 胸前挂坠链 + 环绕火核的 8 枚余烬法印
+  kit.box('body', [0.03, 0.26, 0.03], [0, 1.3, 0.46]);
+  kit.sphere('glow', 0.09, [0, 1.14, 0.46]);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    kit.sphere('glow', 0.09, [Math.cos(a) * 1.0, 1.36 + Math.sin(a) * 0.62, 0.36]);
+  }
 }
 
 function buildWarden(kit: PartKit): void {
@@ -1001,8 +1106,18 @@ function buildWarden(kit: PartKit): void {
   // 头盔、眉脊与余烬目缝
   kit.sphere('body', 0.52, [0, 2.08, 0.04], [0.94, 1.08, 0.96]);
   kit.box('accent', [0.62, 0.1, 0.46], [0, 2.18, 0.1]);
-  kit.sphere('glow', 0.11, [-0.1, 2.07, 0.27], [1.15, 0.52, 0.6]);
-  kit.sphere('glow', 0.11, [0.1, 2.07, 0.27], [1.15, 0.52, 0.6]);
+  // 面甲霜蓝目缝（替代两点余烬眼：灰烬盾卫的目光是冰的）+ 头盔角 + 顶羽
+  kit.box('gem', [0.44, 0.055, 0.1], [0, 2.07, 0.42]);
+  kit.cone('accent', 0.0, 0.16, 0.5, [-0.38, 2.3, 0.02], [0.25, 0, 0.6], 6);
+  kit.cone('accent', 0.0, 0.16, 0.5, [0.38, 2.3, 0.02], [0.25, 0, -0.6], 6);
+  kit.box('accent', [0.08, 0.3, 0.46], [0, 2.5, -0.1], [0.35, 0, 0]);
+  // 裙甲锁子垂片 ×6、护膝、披风
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    kit.box('body', [0.16, 0.3, 0.04], [Math.cos(a) * 0.74, 0.5, Math.sin(a) * 0.74], [0, Math.PI / 2 - a, 0]);
+  }
+  for (const s of [-1, 1]) kit.sphere('body', 0.34, [s * 0.28, 0.52, 0.26], [1, 0.9, 0.7]);
+  kit.box('accent', [0.9, 1.05, 0.06], [0, 1.35, -0.5], [0.14, 0, 0]);
   kit.cone('accent', 0.04, 0.24, 0.34, [0, 2.42, -0.02], [0, 0, 0], 8); // 头盔顶脊
   // 左臂（持盾）与右臂
   kit.cone('body', 0.3, 0.36, 0.8, [-0.7, 1.42, 0.05], [0.06, 0, 0.1], 10);
@@ -1019,6 +1134,19 @@ function buildWarden(kit: PartKit): void {
   // 盾面铆钉（四枚）
   for (const sx of [-1, 1]) {
     for (const sy of [-1, 1]) kit.sphere('glow', 0.08, [sx * 0.42, 1.18 + sy * 0.42, 0.66]);
+  }
+  // 盾缘霜蓝铆钉 ×8 + 盾凸封印环（与地面封印同色：正面是封死的）
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    kit.sphere('gem', 0.07, [Math.cos(a) * 1.08, 1.18 + Math.sin(a) * 1.08, 0.68]);
+  }
+  kit.torus('gem', 0.5, 0.03, [0, 1.18, 0.69], [Math.PI / 2, 0, 0]);
+  // 右手凸缘锤：握柄 + 锤头 + 六棱凸缘
+  kit.cone('body', 0.1, 0.12, 0.86, [0.74, 0.84, 0.5], [Math.PI / 2 + 0.5, 0, 0], 8);
+  kit.sphere('accent', 0.46, [0.74, 0.58, 0.92]);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    kit.cone('body', 0.0, 0.14, 0.22, [0.74 + Math.cos(a) * 0.28, 0.58 + Math.sin(a) * 0.28, 0.92], [0, 0, a - Math.PI / 2], 5);
   }
   // 背后发光裂纹（朝 -Z）
   kit.box('glow', [0.07, 0.72, 0.06], [-0.18, 1.52, -0.4], [0, 0, 0.28]);
@@ -1092,6 +1220,26 @@ function buildBoss(kit: PartKit): void {
   kit.sphere('glow', 0.98, [1.42, 0.52, 1.02], [1.4, 0.2, 1.08]); // 锤头赤热熔缝
   kit.sphere('accent', 0.5, [1.42, 0.52, 1.52], [0.86, 0.9, 0.4]); // 锤首
   kit.sphere('glow', 0.18, [1.42, 0.52, 1.7], [0.9, 0.9, 0.5]);
+  // 背脊熔刺 ×5、胸甲熔纹 ×3、肩甲炉栅
+  for (let i = 0; i < 5; i++) {
+    const y = 1.7 + i * 0.42;
+    kit.cone('accent', 0.0, 0.26, 0.7, [0, y, -0.9], [-0.9 - i * 0.1, 0, 0], 6);
+    kit.cone('glow', 0.0, 0.1, 0.3, [0, y + 0.1, -1.16], [-0.9 - i * 0.1, 0, 0], 5);
+  }
+  kit.box('glow', [0.06, 0.9, 0.06], [0.55, 2.4, 0.66], [0, 0, 0.5]);
+  kit.box('glow', [0.06, 0.7, 0.06], [-0.6, 2.2, 0.68], [0, 0, -0.4]);
+  kit.box('glow', [0.06, 0.6, 0.06], [0.3, 1.9, 0.7], [0, 0, 0.9]);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) kit.box('glow', [0.5, 0.05, 0.08], [s * 1.36, 2.55 + i * 0.2, 0.5 - i * 0.08], [0.3, 0, 0]);
+  }
+  // 霜蓝封印锁链：斜跨胸背 ×3 + 左臂锁环 ×2 + 锤头符文（与地面封印同色：被囚的典狱长）
+  kit.box('gem', [0.08, 1.5, 0.07], [0.1, 2.3, 0.84], [0, 0, 0.6]);
+  kit.box('gem', [0.08, 1.3, 0.07], [-0.2, 2.2, 0.86], [0, 0, -0.5]);
+  kit.box('gem', [0.08, 1.1, 0.07], [0.05, 2.3, -0.86], [0, 0, 0.3]);
+  kit.torus('gem', 0.9, 0.07, [-1.38, 1.9, 0.06], [Math.PI / 2, 0, 0]);
+  kit.torus('gem', 0.84, 0.06, [-1.38, 2.12, 0.08], [Math.PI / 2, 0.3, 0]);
+  kit.box('gem', [0.5, 0.06, 0.08], [1.42, 1.02, 1.02]);
+  kit.box('gem', [0.06, 0.3, 0.3], [2.16, 0.52, 1.02]);
 }
 
 const ENEMY_BUILDERS: Record<EnemyKind, (kit: PartKit) => void> = {
@@ -1107,16 +1255,55 @@ export interface EnemyVisual {
   readonly top: number;
   readonly hover: number;
   readonly meshes: Partial<Record<MatGroupKey, Mesh>>;
-  readonly mats: Record<MatGroupKey, StandardMaterial>;
+  readonly mats: Partial<Record<MatGroupKey, StandardMaterial>>;
   readonly base: Record<MatGroupKey, { diffuse: Color3; emissive: Color3 }>;
   setEnabled(v: boolean): void;
   dispose(): void;
 }
 
-const ENEMY_TINTS: Record<MatGroupKey, { diffuse: Color3; emissive: Color3 }> = {
-  body: { diffuse: PALETTE.charcoal.scale(1.7), emissive: PALETTE.deepRed.scale(0.25) },
+interface Tint {
+  diffuse: Color3;
+  emissive: Color3;
+  /** 金属感：高光颜色与锐度（灰烬盾卫 / 典狱长的甲片）。 */
+  specular?: Color3;
+  specularPower?: number;
+}
+
+const ENEMY_TINTS: Record<MatGroupKey, Tint> = {
+  body: {
+    diffuse: PALETTE.charcoal.scale(1.7),
+    emissive: PALETTE.deepRed.scale(0.25),
+    specular: new Color3(0.22, 0.2, 0.19),
+    specularPower: 40,
+  },
   accent: { diffuse: PALETTE.darkRed.scale(1.1), emissive: PALETTE.darkRed.scale(0.42) },
   glow: { diffuse: Color3.Black(), emissive: PALETTE.amber.clone() },
+  gem: { diffuse: Color3.Black(), emissive: PALETTE.frost.scale(0.9) },
+};
+
+/** 每种敌人的材质差异：骨炭 / 焦布 / 灰钢 / 黑铁，让同屏敌人不用看血条也能区分。 */
+const ENEMY_KIND_TINTS: Partial<Record<EnemyKind, Partial<Record<MatGroupKey, Tint>>>> = {
+  stalker: {
+    body: { diffuse: new Color3(0.16, 0.14, 0.13), emissive: PALETTE.deepRed.scale(0.3), specular: new Color3(0.1, 0.09, 0.08), specularPower: 14 },
+    accent: { diffuse: new Color3(0.4, 0.33, 0.26), emissive: PALETTE.deepRed.scale(0.22) },
+    glow: { diffuse: Color3.Black(), emissive: PALETTE.amberHot.clone() },
+  },
+  cinder: {
+    body: { diffuse: new Color3(0.08, 0.07, 0.07), emissive: PALETTE.deepRed.scale(0.2) },
+    accent: { diffuse: new Color3(0.38, 0.1, 0.08), emissive: PALETTE.darkRed.scale(0.55) },
+    glow: { diffuse: Color3.Black(), emissive: PALETTE.amberHot.scale(1.1) },
+  },
+  warden: {
+    body: { diffuse: new Color3(0.3, 0.3, 0.32), emissive: PALETTE.deepRed.scale(0.12), specular: new Color3(0.42, 0.44, 0.46), specularPower: 72 },
+    accent: { diffuse: new Color3(0.36, 0.1, 0.1), emissive: PALETTE.darkRed.scale(0.35), specular: new Color3(0.2, 0.16, 0.16), specularPower: 48 },
+    gem: { diffuse: Color3.Black(), emissive: PALETTE.frost.clone() },
+  },
+  boss: {
+    body: { diffuse: new Color3(0.14, 0.13, 0.14), emissive: PALETTE.deepRed.scale(0.3), specular: new Color3(0.3, 0.28, 0.3), specularPower: 56 },
+    accent: { diffuse: new Color3(0.42, 0.12, 0.1), emissive: PALETTE.darkRed.scale(0.45), specular: new Color3(0.22, 0.18, 0.18), specularPower: 40 },
+    glow: { diffuse: Color3.Black(), emissive: PALETTE.amberHot.scale(1.15) },
+    gem: { diffuse: Color3.Black(), emissive: PALETTE.frost.scale(1.1) },
+  },
 };
 
 /** 按种类构建模板（惰性，每会话每种类一次），返回可克隆的合并网格组。 */
@@ -1147,26 +1334,25 @@ export class EnemyVisualFactory {
   create(kind: EnemyKind, name: string): EnemyVisual {
     const tpl = this.template(kind);
     const root = new TransformNode(name, this.scene);
-    const mats = {} as Record<MatGroupKey, StandardMaterial>;
+    const mats: Partial<Record<MatGroupKey, StandardMaterial>> = {};
     const base = {} as Record<MatGroupKey, { diffuse: Color3; emissive: Color3 }>;
     const meshes: Partial<Record<MatGroupKey, Mesh>> = {};
     for (const g of GROUPS) {
-      const tint = ENEMY_TINTS[g];
+      const src = tpl[g];
+      if (!src) continue;
+      const tint = { ...ENEMY_TINTS[g], ...(ENEMY_KIND_TINTS[kind]?.[g] ?? {}) };
       const mat =
-        g === 'glow'
+        g === 'glow' || g === 'gem'
           ? createGlowMaterial(this.scene, `${name}-${g}`, tint.emissive)
-          : createLitMaterial(this.scene, `${name}-${g}`, tint.diffuse, tint.emissive, 1);
+          : createLitMaterial(this.scene, `${name}-${g}`, tint.diffuse, tint.emissive, 1, tint.specular, tint.specularPower);
       mats[g] = mat;
       base[g] = { diffuse: tint.diffuse.clone(), emissive: tint.emissive.clone() };
-      const src = tpl[g];
-      if (src) {
-        const clone = src.clone(`${name}-${g}`, root, true);
-        if (clone) {
-          clone.setEnabled(true);
-          clone.material = mat;
-          clone.isPickable = false;
-          meshes[g] = clone;
-        }
+      const clone = src.clone(`${name}-${g}`, root, true);
+      if (clone) {
+        clone.setEnabled(true);
+        clone.material = mat;
+        clone.isPickable = false;
+        meshes[g] = clone;
       }
     }
     const visual: EnemyVisual = {
@@ -1184,7 +1370,7 @@ export class EnemyVisualFactory {
         root.dispose(false, false);
         for (const g of GROUPS) {
           meshes[g]?.dispose();
-          mats[g].dispose();
+          mats[g]?.dispose();
         }
       },
     };

@@ -187,10 +187,17 @@ body.xr-active #game-canvas {
 }
 
 .hud-vitals {
-  flex: 0 1 clamp(240px, 30vw, 330px);
+  flex: 0 1 clamp(250px, 31vw, 340px);
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
+  padding: 12px 14px 11px;
+  background: linear-gradient(180deg, rgba(14, 15, 19, 0.72) 0%, rgba(14, 15, 19, 0.38) 100%);
+  border: 1px solid rgba(122, 30, 30, 0.38);
+  border-left: 2px solid rgba(255, 179, 71, 0.55);
+  border-radius: 4px;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
 }
 
 .hud-center {
@@ -205,6 +212,13 @@ body.xr-active #game-canvas {
   flex-direction: column;
   align-items: flex-end;
   max-width: 42vw;
+  padding: 12px 14px 11px;
+  background: linear-gradient(180deg, rgba(14, 15, 19, 0.72) 0%, rgba(14, 15, 19, 0.38) 100%);
+  border: 1px solid rgba(122, 30, 30, 0.38);
+  border-right: 2px solid rgba(255, 179, 71, 0.55);
+  border-radius: 4px;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
 }
 
 .hp-row {
@@ -264,12 +278,36 @@ body.xr-active #game-canvas {
 }
 
 .hp-bar {
-  height: 13px;
+  height: 15px;
 }
 
 .hp-fill {
+  position: relative;
+  z-index: 2;
   background: linear-gradient(90deg, #8f2420 0%, #e0522f 38%, var(--amber) 100%);
   box-shadow: 0 0 12px rgba(255, 179, 71, 0.35);
+}
+
+/* 生命残影：掉血后滞后收缩的灰白段，读出「刚掉了多少」 */
+.hp-ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  height: 100%;
+  transition: none;
+  background: linear-gradient(90deg, rgba(255, 236, 220, 0.55) 0%, rgba(255, 245, 235, 0.75) 100%);
+  box-shadow: 0 0 8px rgba(255, 220, 200, 0.4);
+}
+
+.hud-value.is-low {
+  color: #ff9a7a;
+  animation: hpLowText 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes hpLowText {
+  from { opacity: 1; }
+  to { opacity: 0.45; }
 }
 
 .dash-bar {
@@ -303,11 +341,30 @@ body.xr-active #game-canvas {
 /* 终结技充能条：蓄满后持续呼吸发光，提示下一刀释放烈焰回旋斩 */
 .finisher-bar {
   border-color: rgba(255, 96, 64, 0.5);
+  height: 9px;
 }
 
 .finisher-fill {
+  position: relative;
+  z-index: 2;
   background: linear-gradient(90deg, #7a1f1f 0%, #ff6a3d 45%, #ffd27a 85%, #fff3d6 100%);
   box-shadow: 0 0 12px rgba(255, 106, 61, 0.55);
+}
+
+/* 12 格刻度：一眼看出还差几刀 */
+.finisher-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0,
+    transparent calc(100% / 12 - 1px),
+    rgba(0, 0, 0, 0.78) calc(100% / 12 - 1px),
+    rgba(0, 0, 0, 0.78) calc(100% / 12)
+  );
 }
 
 .finisher-row .hud-label {
@@ -534,6 +591,75 @@ body.xr-active #game-canvas {
   box-shadow: 0 0 6px rgba(255, 179, 71, 0.9);
 }
 
+/* 命中标记：四道斜向短刺从准星外圈炸开；普通命中白、暴击琥珀更大更久 */
+.hit-marker {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.hit-marker i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 2px;
+  margin: -1px 0 0 -22px;
+  transform-origin: 22px 1px;
+  background: rgba(245, 239, 230, 0.95);
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.8));
+  opacity: 0;
+}
+
+.hit-marker i:nth-child(1) { --rot: 45deg; }
+.hit-marker i:nth-child(2) { --rot: 135deg; }
+.hit-marker i:nth-child(3) { --rot: 225deg; }
+.hit-marker i:nth-child(4) { --rot: 315deg; }
+
+.hit-marker.is-hit i {
+  animation: hitTick 0.22s ease-out forwards;
+}
+
+.hit-marker.is-crit i {
+  width: 14px;
+  background: var(--amber);
+  filter: drop-shadow(0 0 5px rgba(255, 179, 71, 0.95));
+  animation: hitTickCrit 0.26s ease-out forwards;
+}
+
+@keyframes hitTick {
+  0% { opacity: 1; transform: rotate(var(--rot, 45deg)) translateX(0) scaleX(1.2); }
+  100% { opacity: 0; transform: rotate(var(--rot, 45deg)) translateX(8px) scaleX(0.6); }
+}
+
+@keyframes hitTickCrit {
+  0% { opacity: 1; transform: rotate(var(--rot, 45deg)) translateX(0) scaleX(1.6); }
+  60% { opacity: 0.9; }
+  100% { opacity: 0; transform: rotate(var(--rot, 45deg)) translateX(14px) scaleX(0.5); }
+}
+
+/* 局内计时 / 击杀：房间名下方的细小等宽行 */
+.hud-meta {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: rgba(245, 239, 230, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-meta-dot {
+  color: rgba(255, 179, 71, 0.6);
+}
+
 /* ---------- 受击 / 格挡 / 弹反 屏幕边缘染色 ---------- */
 .damage-flash {
   position: absolute;
@@ -732,6 +858,12 @@ body.xr-active #game-canvas {
   border-radius: 999px;
   white-space: nowrap;
   pointer-events: none;
+  animation: hintDim 1.4s ease 10s forwards;
+}
+
+/* 开局 10 秒后自动淡到 35%，不再遮挡脚下预警圈 */
+@keyframes hintDim {
+  to { opacity: 0.35; }
 }
 
 /* =====================================================================

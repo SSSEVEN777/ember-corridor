@@ -149,11 +149,13 @@ export function createLitMaterial(
   diffuse: Color3,
   emissive?: Color3,
   emissiveScale = 1,
+  specular?: Color3,
+  specularPower = 24,
 ): StandardMaterial {
   const mat = new StandardMaterial(name, scene);
   mat.diffuseColor = diffuse.clone();
-  mat.specularColor = new Color3(0.08, 0.07, 0.06);
-  mat.specularPower = 24;
+  mat.specularColor = specular ? specular.clone() : new Color3(0.08, 0.07, 0.06);
+  mat.specularPower = specularPower;
   if (emissive) mat.emissiveColor = emissive.scale(emissiveScale);
   mat.backFaceCulling = true;
   return mat;

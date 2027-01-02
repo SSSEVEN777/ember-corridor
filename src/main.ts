@@ -664,6 +664,7 @@ function boot(): void {
       if (ev.type === 'hit' || ev.type === 'crit') {
         const fb = feedback.onHit(nowSec);
         hitPulse = true;
+        if (!xr.isInXr) hud.pingHit(ev.type === 'crit');
         if (ev.type === 'crit') {
           critPulse = true;
           if (!xr.isInXr) feedback.triggerHitstop(32);

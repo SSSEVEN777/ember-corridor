@@ -5,15 +5,15 @@
     "headless": true,
     "viewport": "1440x900 (desktop) / 390x844 (mobile)"
   },
-  "startedAt": "2027-01-02T08:32:08.592Z",
+  "startedAt": "2027-01-02T09:04:46.572Z",
   "baseUrl": "http://127.0.0.1:4199",
-  "finishedAt": "2027-01-02T08:33:43.490Z",
-  "durationMs": 94898,
+  "finishedAt": "2027-01-02T09:06:27.380Z",
+  "durationMs": 100808,
   "browserVersion": "Edg/159.0.4402.72",
   "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
   "softwareRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
   "softwareFps": {
-    "snapshotFps": 4.8,
+    "snapshotFps": 4.6,
     "rafFps": 5.3,
     "hp": 100,
     "engine": "Edge headless + SwiftShader (software)",
@@ -42,7 +42,7 @@
           "z": 6.2,
           "yaw": 3.141592653589793,
           "upgrades": {},
-          "fps": 1.6,
+          "fps": 1.5,
           "paused": false,
           "isXR": false
         },
@@ -136,7 +136,7 @@
       "name": "记录 SwiftShader 软件渲染 FPS（仅烟雾测试）",
       "pass": true,
       "detail": {
-        "snapshotFps": 4.8,
+        "snapshotFps": 4.6,
         "rafFps": 5.3,
         "hp": 100,
         "engine": "Edge headless + SwiftShader (software)",
@@ -154,9 +154,9 @@
         },
         "to": {
           "x": 0,
-          "z": 5.58
+          "z": 5.16
         },
-        "deltaMeters": 0.42,
+        "deltaMeters": 0.84,
         "paused": false
       }
     },
@@ -167,11 +167,11 @@
       "detail": {
         "from": {
           "x": 0,
-          "z": 5.58
+          "z": 5.16
         },
         "to": {
           "x": 0.84,
-          "z": 5.58
+          "z": 5.16
         },
         "deltaMeters": 0.84,
         "paused": false
@@ -182,13 +182,13 @@
       "name": "真实 Shift 冲刺：HUD/位移与无新增页面错误",
       "pass": true,
       "detail": {
-        "movedMeters": 0.6,
+        "movedMeters": 0.1,
         "dashBefore": {
-          "width": "238.031px",
+          "width": "217.031px",
           "text": "就绪"
         },
         "dashAfter": {
-          "width": "4.03125px",
+          "width": "3.6875px",
           "text": "5.9s"
         },
         "newPageErrors": 0
@@ -264,14 +264,14 @@
         "scoreAfter": 10,
         "qiBefore": {
           "text": "就绪",
-          "width": 238.031,
-          "wrapWidth": 240.031,
+          "width": 217.031,
+          "wrapWidth": 219.031,
           "rowVisible": true
         },
         "qiAfter": {
           "text": "5.4s",
-          "width": 23.0781,
-          "wrapWidth": 240.031,
+          "width": 21.0469,
+          "wrapWidth": 219.031,
           "rowVisible": true
         },
         "cooldownStarted": true,
@@ -585,7 +585,7 @@
         "bossName": "熔炉典狱长",
         "bossHp": "260 / 260",
         "enemyCount": "敌人 1",
-        "totalFlowMsIncludingFirstReward": 16585,
+        "totalFlowMsIncludingFirstReward": 17057,
         "loopLogCount": 5
       }
     },
@@ -597,8 +597,8 @@
         "hpBefore": "260 / 260",
         "hpAfter": "208 / 260",
         "aimed": {
-          "dist": 2.0106000000000006,
-          "wanted": 3.141592653589793
+          "dist": 2.2458000000000005,
+          "wanted": -3.141592653589793
         },
         "damagedBoss": true,
         "maxComboSeen": 3,
@@ -621,9 +621,9 @@
           "enemies": 0,
           "score": 354,
           "seed": "777",
-          "x": 2.880369271594575e-17,
-          "z": 0.5904000000000023,
-          "yaw": -3.141592653589793,
+          "x": 0,
+          "z": 0.8256000000000022,
+          "yaw": 3.141592653589793,
           "upgrades": {
             "ember_edge": 0,
             "ember_nova": 1,
@@ -638,7 +638,7 @@
             "gale_echo": 1,
             "gale_dance": 1
           },
-          "fps": 3.7,
+          "fps": 3.5,
           "paused": false,
           "isXR": false,
           "targets": []
@@ -692,7 +692,7 @@
               "seed": "777",
               "result": "victory",
               "room": 6,
-              "date": "2027-01-02T08:33:11.419Z"
+              "date": "2027-01-02T09:05:53.817Z"
             }
           ]
         },
@@ -740,7 +740,7 @@
       "detail": {
         "invincibleResult": true,
         "setHpResult": true,
-        "defeatLatencyMs": 2882,
+        "defeatLatencyMs": 3170,
         "phase": "defeat",
         "hp": 0,
         "title": "失败",
@@ -785,13 +785,13 @@
               "seed": "777",
               "result": "victory",
               "room": 6,
-              "date": "2027-01-02T08:33:11.419Z"
+              "date": "2027-01-02T09:05:53.817Z"
             },
             {
               "seed": "778",
               "result": "defeat",
               "room": 0,
-              "date": "2027-01-02T08:33:14.280Z"
+              "date": "2027-01-02T09:05:57.052Z"
             }
           ]
         }
@@ -823,10 +823,10 @@
       "detail": {
         "visible": true,
         "mode": "桌面",
-        "fps": "6",
-        "frame": "161.4 ms",
-        "draw": "38 meshes",
-        "meshes": "38 网格 · 0 弹丸",
+        "fps": "5",
+        "frame": "212.3 ms",
+        "draw": "44 meshes",
+        "meshes": "44 网格 · 0 弹丸",
         "paused": true
       }
     },
@@ -854,14 +854,14 @@
       "pass": true,
       "detail": {
         "paused": false,
-        "movedMeters": 0.84,
+        "movedMeters": 0.63,
         "from": {
           "x": 0,
           "z": 5.16
         },
         "to": {
           "x": 0,
-          "z": 4.32
+          "z": 4.53
         }
       }
     },
@@ -1079,7 +1079,7 @@
           "z": 6.2,
           "yaw": 3.141592653589793,
           "upgrades": {},
-          "fps": 5.5,
+          "fps": 2.5,
           "paused": false,
           "isXR": false
         },
@@ -1155,7 +1155,7 @@
           "z": 6.2,
           "yaw": 3.141592653589793,
           "upgrades": {},
-          "fps": 21.3,
+          "fps": 21.5,
           "paused": false,
           "isXR": false
         },
@@ -1185,55 +1185,55 @@
   "screenshots": [
     {
       "file": "01-title.png",
-      "bytes": 1091493
+      "bytes": 1107977
     },
     {
       "file": "02-combat.png",
-      "bytes": 795730
+      "bytes": 816687
     },
     {
       "file": "03-fight.png",
-      "bytes": 874317
+      "bytes": 952367
     },
     {
       "file": "03b-sword-qi.png",
-      "bytes": 871554
+      "bytes": 979973
     },
     {
       "file": "04-reward.png",
-      "bytes": 673072
+      "bytes": 755539
     },
     {
       "file": "05-boss.png",
-      "bytes": 937758
+      "bytes": 987569
     },
     {
       "file": "06-victory.png",
-      "bytes": 627149
+      "bytes": 707348
     },
     {
       "file": "07-defeat.png",
-      "bytes": 578740
+      "bytes": 609906
     },
     {
       "file": "10-perf-panel.png",
-      "bytes": 585290
+      "bytes": 612358
     },
     {
       "file": "08-settings.png",
-      "bytes": 366621
+      "bytes": 371464
     },
     {
       "file": "08b-settings-persisted.png",
-      "bytes": 504623
+      "bytes": 511593
     },
     {
       "file": "11-xr-unsupported.png",
-      "bytes": 1089740
+      "bytes": 1100852
     },
     {
       "file": "09-mobile-title.png",
-      "bytes": 295992
+      "bytes": 297339
     }
   ],
   "verdict": "pass",

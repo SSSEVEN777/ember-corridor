@@ -38,6 +38,7 @@ export function renderUpgradeChips(container: HTMLElement, upgrades: Record<Upgr
  */
 export class Hud {
   readonly root: HTMLDivElement;
+  private readonly hpGhost: HTMLDivElement;
   private readonly hpFill: HTMLDivElement;
   private readonly hpText: HTMLSpanElement;
   private readonly dashFill: HTMLDivElement;
@@ -48,6 +49,9 @@ export class Hud {
   private readonly finisherText: HTMLSpanElement;
   private readonly roomLabel: HTMLDivElement;
   private readonly enemyCount: HTMLSpanElement;
+  private readonly runTime: HTMLSpanElement;
+  private readonly runKills: HTMLSpanElement;
+  private readonly hitMarker: HTMLDivElement;
   private readonly scoreValue: HTMLSpanElement;
   private readonly upgradeList: HTMLDivElement;
   private readonly bossWrap: HTMLDivElement;
@@ -90,9 +94,14 @@ export class Hud {
   private toastTimer = 0;
   private perfVisible = false;
   private miniAllowed = false;
+  /** 生命残影：掉血后滞后追赶的白色段，让玩家看清「刚掉了多少」。 */
+  private ghostRatio = 1;
+  private lastNowMs = -1;
+  private hitMarkerT = 0;
 
   constructor() {
     this.root = q<HTMLDivElement>('hud');
+    this.hpGhost = q<HTMLDivElement>('hp-ghost');
     this.hpFill = q<HTMLDivElement>('hp-fill');
     this.hpText = q<HTMLSpanElement>('hp-text');
     this.dashFill = q<HTMLDivElement>('dash-fill');
@@ -103,6 +112,9 @@ export class Hud {
     this.finisherText = q<HTMLSpanElement>('finisher-text');
     this.roomLabel = q<HTMLDivElement>('room-label');
     this.enemyCount = q<HTMLSpanElement>('enemy-count');
+    this.runTime = q<HTMLSpanElement>('run-time');
+    this.runKills = q<HTMLSpanElement>('run-kills');
+    this.hitMarker = q<HTMLDivElement>('hit-marker');
     this.scoreValue = q<HTMLSpanElement>('score-value');
     this.upgradeList = q<HTMLDivElement>('upgrade-list');
     this.bossWrap = q<HTMLDivElement>('boss-bar-wrap');
@@ -137,7 +149,24 @@ export class Hud {
     if (!visible) {
       this.miniAllowed = false;
       this.refreshMini();
+      this.lastNowMs = -1;
     }
+  }
+
+  /** 重置生命残影与命中标记（新一局开始）。 */
+  reset(): void {
+    this.ghostRatio = 1;
+    this.hpGhost.style.width = '100%';
+    this.hitMarker.classList.remove('is-hit', 'is-crit');
+    this.hitMarkerT = 0;
+  }
+
+  /** 命中标记：普通命中白、暴击琥珀，短暂从准星斜向炸开。 */
+  pingHit(crit: boolean): void {
+    this.hitMarker.classList.remove('is-hit', 'is-crit');
+    void this.hitMarker.offsetWidth;
+    this.hitMarker.classList.add(crit ? 'is-crit' : 'is-hit');
+    this.hitMarkerT = 0.22;
   }
 
   setPhase(phase: GamePhase | 'none'): void {
@@ -184,6 +213,10 @@ export class Hud {
     if (this.finisherPulseT > 0) {
       this.finisherPulseT = Math.max(0, this.finisherPulseT - dt);
       if (this.finisherPulseT === 0) this.finisherBar.classList.remove('is-ready-pulse');
+    }
+    if (this.hitMarkerT > 0) {
+      this.hitMarkerT = Math.max(0, this.hitMarkerT - dt);
+      if (this.hitMarkerT === 0) this.hitMarker.classList.remove('is-hit', 'is-crit');
     }
   }
 
@@ -255,7 +288,17 @@ export class Hud {
   /** 每帧同步 HUD 数据。boss 为当前存活的 Boss（没有则 null）。 */
   sync(state: RunState, nowMs: number, boss: EnemyState | null): void {
     const p = state.player;
-    this.hpFill.style.width = toPercent(p.hp / p.maxHp);
+    const hpRatio = clamp(p.hp / p.maxHp, 0, 1);
+    this.hpFill.style.width = toPercent(hpRatio);
+    // 残影：掉血后以约 0.45/s 的速度追赶；回血时立即跟上
+    if (this.lastNowMs >= 0) {
+      const dt = Math.min(0.1, Math.max(0, (nowMs - this.lastNowMs) / 1000));
+      if (hpRatio >= this.ghostRatio) this.ghostRatio = hpRatio;
+      else this.ghostRatio = Math.max(hpRatio, this.ghostRatio - dt * 0.45);
+    } else this.ghostRatio = hpRatio;
+    this.lastNowMs = nowMs;
+    this.hpGhost.style.width = toPercent(this.ghostRatio);
+    this.hpText.classList.toggle('is-low', hpRatio < 0.3);
     this.dashFill.style.width = toPercent(1 - p.skillCooldown / p.skillCooldownMax);
     this.qiFill.style.width = toPercent(1 - p.swordQiCooldown / p.swordQiCooldownMax);
     const finisherRatio = p.finisherMax > 0 ? p.finisherCharge / p.finisherMax : 0;
@@ -295,6 +338,8 @@ export class Hud {
         this.enemyCount.dataset.state = state.phase;
       }
       this.scoreValue.textContent = String(state.stats.embers);
+      this.runTime.textContent = formatTime(state.stats.elapsed);
+      this.runKills.textContent = `击杀 ${state.stats.kills}`;
       renderUpgradeChips(this.upgradeList, state.upgrades);
       if (showBoss && boss) {
         this.bossHpText.textContent = `${Math.ceil(Math.max(0, boss.hp))} / ${Math.round(boss.maxHp)}`;
@@ -312,6 +357,7 @@ export class Hud {
   resetTransient(): void {
     this.flashT = 0;
     this.flashEl.style.opacity = '0';
+    this.reset();
     this.directionT = 0;
     this.directionEl.classList.remove('is-visible');
     this.bannerT = 0;

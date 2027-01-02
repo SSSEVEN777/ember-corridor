@@ -12,7 +12,8 @@ import type { EffectState } from '../core/types';
 
 const MAX_RINGS = 56;
 const MAX_DISCS = 24;
-const MAX_STREAKS = 32;
+const MAX_WALLS = 16;
+const MAX_STREAKS = 72;
 
 interface PoolSlot {
   mesh: Mesh;
@@ -28,7 +29,7 @@ class DiscPool {
     private readonly scene: Scene,
     name: string,
     capacity: number,
-    private readonly kind: 'ring' | 'disc',
+    private readonly kind: 'ring' | 'disc' | 'wall',
   ) {
     for (let i = 0; i < capacity; i++) {
       const mat = new StandardMaterial(`${name}-mat-${i}`, scene);
@@ -38,7 +39,7 @@ class DiscPool {
       mat.emissiveColor = Color3.Black();
       mat.alpha = 0;
       mat.backFaceCulling = false;
-      if (kind === 'disc') mat.disableDepthWrite = true;
+    if (kind === 'disc' || kind === 'wall') mat.disableDepthWrite = true;
       const mesh = buildUnitMesh(scene, `${name}-${i}`, kind, mat);
       mesh.setEnabled(false);
       mesh.isPickable = false;
@@ -50,12 +51,17 @@ class DiscPool {
     this.count = 0;
   }
 
-  add(x: number, z: number, radius: number, color: Color3, alpha: number, y = 0.07): void {
+  add(x: number, z: number, radius: number, color: Color3, alpha: number, y = 0.07, yaw = 0): void {
     if (this.count >= this.slots.length || radius <= 0 || alpha <= 0) return;
     const slot = this.slots[this.count] as PoolSlot;
     this.count++;
     slot.mesh.position.set(x, y, z);
     if (this.kind === 'ring') slot.mesh.scaling.set(radius, 1, radius);
+    else if (this.kind === 'wall') {
+      slot.mesh.scaling.set(radius, radius, 1);
+      // 环面已在 buildUnitMesh 中立起（绕 X 轴 90°），再绕 Y 轴转向观察者
+      slot.mesh.rotation.set(Math.PI / 2, yaw, 0);
+    }
     else slot.mesh.scaling.set(radius, radius, radius);
     this.color.copyFrom(color);
     slot.mat.emissiveColor.copyFrom(this.color);
@@ -78,10 +84,16 @@ class DiscPool {
   }
 }
 
-function buildUnitMesh(scene: Scene, name: string, kind: 'ring' | 'disc', material: StandardMaterial): Mesh {
+function buildUnitMesh(scene: Scene, name: string, kind: 'ring' | 'disc' | 'wall', material: StandardMaterial): Mesh {
   if (kind === 'ring') {
     // 单位圆环：直径 2、半径 1（scaling.x/z = radius）
     return createTorus(scene, name, material);
+  }
+  if (kind === 'wall') {
+    // 竖立的冲击环：几何默认躺在 XZ 平面，绕 X 轴立起；朝向由 add() 的 yaw 决定
+    const m = createTorus(scene, name, material);
+    m.rotation.x = Math.PI / 2;
+    return m;
   }
   return createDisc(scene, name, material);
 }
@@ -99,7 +111,10 @@ function createDisc(scene: Scene, name: string, material: StandardMaterial): Mes
   return m;
 }
 
-/** 发光剑气条池：局部 +Z 为长轴，rotation.y = atan2(dx, dz) 对齐方向。 */
+/**
+ * 发光剑气条池：局部 +Z 为长轴，rotation.y = atan2(dx, dz) 对齐方向；
+ * tilt 让条带抬头 / 低头（负值尖端朝上，用作竖向火柱），roll 绕长轴翻转。
+ */
 class StreakPool {
   private readonly slots: PoolSlot[] = [];
   private count = 0;
@@ -127,12 +142,23 @@ class StreakPool {
     this.count = 0;
   }
 
-  add(x: number, z: number, angle: number, length: number, width: number, color: Color3, alpha: number, y = 0.85): void {
+  add(
+    x: number,
+    z: number,
+    angle: number,
+    length: number,
+    width: number,
+    color: Color3,
+    alpha: number,
+    y = 0.85,
+    tilt = 0,
+    roll = 0,
+  ): void {
     if (this.count >= this.slots.length || length <= 0 || alpha <= 0) return;
     const slot = this.slots[this.count] as PoolSlot;
     this.count++;
     slot.mesh.position.set(x, y, z);
-    slot.mesh.rotation.set(0, angle, 0);
+    slot.mesh.rotation.set(tilt, angle, roll);
     slot.mesh.scaling.set(width, 1, length);
     this.color.copyFrom(color);
     slot.mat.emissiveColor.copyFrom(this.color);
@@ -159,17 +185,20 @@ class StreakPool {
 export class GroundFxPool {
   private readonly rings: DiscPool;
   private readonly discs: DiscPool;
+  private readonly walls: DiscPool;
   private readonly streaks: StreakPool;
 
   constructor(scene: Scene) {
     this.rings = new DiscPool(scene, 'fx-ring', MAX_RINGS, 'ring');
     this.discs = new DiscPool(scene, 'fx-disc', MAX_DISCS, 'disc');
+    this.walls = new DiscPool(scene, 'fx-wall', MAX_WALLS, 'wall');
     this.streaks = new StreakPool(scene, 'fx-streak', MAX_STREAKS);
   }
 
   begin(): void {
     this.rings.begin();
     this.discs.begin();
+    this.walls.begin();
     this.streaks.begin();
   }
 
@@ -181,6 +210,11 @@ export class GroundFxPool {
     this.discs.add(x, z, radius, color, alpha, y);
   }
 
+  /** 竖立冲击环（弹反 / 弹刀 / 终结技的「气浪」）；yaw 为环面朝向（atan2(dx, dz) 指向观察者）。 */
+  wall(x: number, z: number, radius: number, color: Color3, alpha: number, y = 1.1, yaw = 0): void {
+    this.walls.add(x, z, radius, color, alpha, y, yaw);
+  }
+
   streak(
     x: number,
     z: number,
@@ -190,19 +224,50 @@ export class GroundFxPool {
     color: Color3,
     alpha: number,
     y = 0.85,
+    tilt = 0,
+    roll = 0,
   ): void {
-    this.streaks.add(x, z, angle, length, width, color, alpha, y);
+    this.streaks.add(x, z, angle, length, width, color, alpha, y, tilt, roll);
+  }
+
+  /**
+   * 径向爆散：以 (x,z) 为中心向外发散 n 条火星 / 火柱。
+   * tilt<0 时条带尖端朝上（像从地面窜起的火舌），tilt=0 为平铺的放射火星。
+   */
+  burst(
+    x: number,
+    z: number,
+    count: number,
+    inner: number,
+    length: number,
+    width: number,
+    color: Color3,
+    alpha: number,
+    y = 0.6,
+    tilt = 0,
+    phase = 0,
+  ): void {
+    for (let i = 0; i < count; i++) {
+      const a = phase + (i / count) * Math.PI * 2;
+      const dx = Math.sin(a);
+      const dz = Math.cos(a);
+      const len = length * (0.75 + 0.25 * ((i * 7) % 5) / 4);
+      const mid = inner + len * 0.5;
+      this.streaks.add(x + dx * mid, z + dz * mid, a, len, width, color, alpha, y, tilt, 0);
+    }
   }
 
   end(): void {
     this.rings.end();
     this.discs.end();
+    this.walls.end();
     this.streaks.end();
   }
 
   dispose(): void {
     this.rings.dispose();
     this.discs.dispose();
+    this.walls.dispose();
     this.streaks.dispose();
   }
 }
