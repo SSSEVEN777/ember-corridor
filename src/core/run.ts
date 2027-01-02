@@ -734,14 +734,11 @@ export class RunEngine {
     }
   }
 
-  /** 普通攻击命中累积剑气能量：命中 +16、暴击 ×1.5；从未满到满发出 swordQiReady 供 UI/音频提示。 */
-  private addSwordQiEnergy(crit: boolean): void {
+  /** 累积剑气能量（普通攻击命中 / 弹反成功）；从未满到满发出 swordQiReady 供 UI/音频提示。 */
+  private addSwordQiEnergy(amount: number): void {
     const p = this.state.player;
     const wasFull = p.swordQiEnergy >= p.swordQiEnergyMax;
-    p.swordQiEnergy = Math.min(
-      p.swordQiEnergyMax,
-      p.swordQiEnergy + PLAYER_BASE.swordQiEnergyPerHit * (crit ? PLAYER_BASE.swordQiEnergyCritMultiplier : 1),
-    );
+    p.swordQiEnergy = Math.min(p.swordQiEnergyMax, p.swordQiEnergy + amount);
     if (!wasFull && p.swordQiEnergy >= p.swordQiEnergyMax) {
       this.pushEvent({ type: 'swordQiReady', energy: p.swordQiEnergy });
     }
@@ -917,7 +914,7 @@ export class RunEngine {
     }
     // 普通攻击（含击杀一击）累积终结充能与剑气能量；被弹开的攻击不计。
     this.addFinisherCharge();
-    this.addSwordQiEnergy(crit);
+    this.addSwordQiEnergy(PLAYER_BASE.swordQiEnergyPerHit * (crit ? PLAYER_BASE.swordQiEnergyCritMultiplier : 1));
 
     // 命中附魔与回响只在目标存活时结算（击杀的一击不再附加）。
     if (target.hp <= 0) return;
@@ -978,6 +975,7 @@ export class RunEngine {
         this.staggerEnemy(attacker, staggerDuration);
       }
       this.addEffect('parry', p.x, p.z, 0.35, 1.2);
+      this.addSwordQiEnergy(PLAYER_BASE.swordQiEnergyParry);
       this.pushEvent({
         type: 'parry',
         x: p.x,
@@ -1745,7 +1743,7 @@ export class RunEngine {
     p.invulnerableRemaining = 0;
     p.attackCooldown = 0;
     p.skillCooldown = 0;
-    p.swordQiEnergy = 0;
+    // 剑气能量跨房间保留（释放后清零，新开一局由初始状态清零）。
 
     // 换房后的第一次 update 中，已按住的 block / skill 不算作新的按下（必须松开再按）；
     // 初始建房（含 debugSkipToRoom）则允许第一次 update 直接按下。

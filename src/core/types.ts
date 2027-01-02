@@ -296,7 +296,7 @@ export interface PlayerState {
   skillCooldown: number;
   /** 技能冷却总时长（恒为 6）。 */
   skillCooldownMax: number;
-  /** 剑气能量 0..swordQiEnergyMax（普通攻击命中敌人累积，被弹开的攻击不计）。 */
+  /** 剑气能量 0..swordQiEnergyMax（普通攻击命中 / 弹反成功累积，跨房间保留；被弹开的攻击不计）。 */
   swordQiEnergy: number;
   /** 剑气能量满槽值（恒为 100）；满后 Q / 扳机释放并清空。 */
   swordQiEnergyMax: number;

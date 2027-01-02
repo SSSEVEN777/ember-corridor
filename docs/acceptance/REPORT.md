@@ -225,3 +225,10 @@ node scripts\browser-acceptance.mjs
 - 回归结果：`tsc --noEmit` exit 0；Vitest **204/204**（10 文件，含重写的 `tests/sword-qi.test.ts` 8 项与扩展的 `tests/core-save.test.ts` seatedMode 白名单断言）；`vite build` exit 0（`dist/assets/index-DDG23800.js` 2,499.89 kB / gzip 603.15 kB）；`node scripts/browser-acceptance.mjs` exit 0，`browser-result.json` verdict=pass、**40/40 PASS**（S3.7 重写为能量制：先普通攻击充能至 HUD「就绪」，按 `Q` 后能量清空且敌人被击杀/清房；S9.1–S9.3 设置七控件含新增坐姿开关，`seatedMode:true` 写入 `save.settings` 并在刷新后恢复），pageErrors/consoleErrors/requestFailures 均 0。
 - 注意：本文正文第 4/6 节的「六项设置」「5 键白名单」为历史快照；当前实际为**七项控件 / 6 键白名单**（新增 `seatedMode`），以 `docs/acceptance/browser-result.json` 与 `docs/CORE_API.md` 为准。
 - 仍不覆盖 PICO 4 真机：坐姿模式抬升观感、扳机释放能量剑气的真机手感，见 `docs/PICO_CHECKLIST.md` §5/§6.2a。
+
+## 2027-01-02 追加回归（剑气充能节奏调优）
+
+- 问题：初版 +16/命中且 `enterRoom` 每次清空能量，首房 2 只噬烬者共 6 次命中仅 96 能量（未暴击即攒不满），实测经常攒不到 100。
+- 改动：`swordQiEnergyPerHit` 16→25（4 次命中满槽）、暴击 +37.5；新增 `swordQiEnergyParry = 20`（弹反成功充能）；移除 `enterRoom` 的能量清零，改为跨房间保留，仅释放或新开一局清零。
+- 回归：Vitest **206/206**（新增首房真实敌数可满槽、弹反充能、跨房保留用例）、`tsc --noEmit` exit 0、`vite build` exit 0（`index-DbYpPPuU.js` 2,499.93 kB / gzip 603.16 kB）、无头验收 **40/40 PASS**（S3.7 由「就绪」按 Q 释放并清空，`energyDrained:true` / `damageOrKill:true`，pageErrors/consoleErrors/requestFailures 均 0）。
+- 注意：正文及上一附录中「+16/命中」「换房重置」为历史快照；当前以 `src/data/content.ts` 与 `docs/GAME_DESIGN.md` 为准。

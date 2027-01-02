@@ -100,12 +100,14 @@ export const PLAYER_BASE = {
   swordQiHalfAngleDeg: 45,
   /** 波前推进速度（米/秒）：3m ÷ 9 ≈ 0.33s 走完全程。 */
   swordQiTravelSpeed: 9.0,
-  /** 剑气能量制：普通攻击命中敌人累积能量，满后 Q / 扳机释放并清空。 */
+  /** 剑气能量制：普通攻击命中 / 弹反累积能量，满后 Q / 扳机释放并清空；跨房间保留。 */
   swordQiEnergyMax: 100,
-  /** 每次普通攻击命中（含多目标挥砍的每个敌人）+16 能量。 */
-  swordQiEnergyPerHit: 16,
-  /** 暴击命中的能量倍率（+24）。 */
+  /** 每次普通攻击命中（含多目标挥砍的每个敌人）+25 能量，4 次命中满槽。 */
+  swordQiEnergyPerHit: 25,
+  /** 暴击命中的能量倍率（+37.5）。 */
   swordQiEnergyCritMultiplier: 1.5,
+  /** 弹反成功 +20 能量：防守反击同样能攒出剑气。 */
+  swordQiEnergyParry: 20,
   /** 玩家碰撞半径（米）。 */
   radius: 0.45,
 } as const;

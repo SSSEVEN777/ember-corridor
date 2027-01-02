@@ -5,16 +5,16 @@
     "headless": true,
     "viewport": "1440x900 (desktop) / 390x844 (mobile)"
   },
-  "startedAt": "2027-01-02T11:32:48.472Z",
+  "startedAt": "2027-01-02T12:41:02.688Z",
   "baseUrl": "http://127.0.0.1:4199",
-  "finishedAt": "2027-01-02T11:34:32.808Z",
-  "durationMs": 104336,
+  "finishedAt": "2027-01-02T12:42:49.878Z",
+  "durationMs": 107190,
   "browserVersion": "Edg/159.0.4402.72",
   "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
   "softwareRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
   "softwareFps": {
-    "snapshotFps": 4.7,
-    "rafFps": 4.8,
+    "snapshotFps": 4.4,
+    "rafFps": 5,
     "hp": 100,
     "engine": "Edge headless + SwiftShader (software)",
     "caveat": "仅烟雾测试，不代表 PICO 4 或硬件浏览器帧率"
@@ -42,7 +42,7 @@
           "z": 6.2,
           "yaw": 3.141592653589793,
           "upgrades": {},
-          "fps": 1.6,
+          "fps": 1.5,
           "paused": false,
           "isXR": false
         },
@@ -136,8 +136,8 @@
       "name": "记录 SwiftShader 软件渲染 FPS（仅烟雾测试）",
       "pass": true,
       "detail": {
-        "snapshotFps": 4.7,
-        "rafFps": 4.8,
+        "snapshotFps": 4.4,
+        "rafFps": 5,
         "hp": 100,
         "engine": "Edge headless + SwiftShader (software)",
         "caveat": "仅烟雾测试，不代表 PICO 4 或硬件浏览器帧率"
@@ -153,10 +153,10 @@
           "z": 6
         },
         "to": {
-          "x": -0.007,
-          "z": 5.181
+          "x": 0,
+          "z": 5.37
         },
-        "deltaMeters": 0.819,
+        "deltaMeters": 0.63,
         "paused": false
       }
     },
@@ -166,14 +166,14 @@
       "pass": true,
       "detail": {
         "from": {
-          "x": -0.007,
-          "z": 5.181
+          "x": 0,
+          "z": 5.37
         },
         "to": {
-          "x": 0.829,
-          "z": 5.228
+          "x": 0.84,
+          "z": 5.37
         },
-        "deltaMeters": 0.838,
+        "deltaMeters": 0.84,
         "paused": false
       }
     },
@@ -182,7 +182,7 @@
       "name": "真实 Shift 冲刺：HUD/位移与无新增页面错误",
       "pass": true,
       "detail": {
-        "movedMeters": 0,
+        "movedMeters": 0.2,
         "dashBefore": {
           "width": "217.031px",
           "text": "就绪"
@@ -257,29 +257,29 @@
       "name": "真实按 Q 释放剑气（近战攒能能量制）：先普通攻击把剑气能量充满（HUD 显示「就绪」），按 Q 释放后能量清空且敌人被击杀/清房，截图 03b-sword-qi.png",
       "pass": true,
       "detail": {
-        "phaseBefore": "reward",
-        "charged": false,
-        "clearedWhileCharging": true,
-        "enemiesBefore": 0,
+        "phaseBefore": "combat",
+        "charged": true,
+        "clearedWhileCharging": false,
+        "enemiesBefore": 1,
         "enemiesAfter": 0,
-        "scoreBefore": 20,
+        "scoreBefore": 10,
         "scoreAfter": 20,
         "qiBefore": {
-          "text": "80%",
-          "width": 173.625,
+          "text": "就绪",
+          "width": 217.031,
           "wrapWidth": 219.031,
           "rowVisible": true
         },
         "qiAfter": {
-          "text": "80%",
-          "width": 173.625,
+          "text": "0%",
+          "width": 0,
           "wrapWidth": 219.031,
           "rowVisible": true
         },
-        "energyDrained": false,
+        "energyDrained": true,
         "damageOrKill": true,
         "newPageErrors": 0,
-        "shot": null
+        "shot": "docs/acceptance/screenshots/03b-sword-qi.png"
       }
     },
     {
@@ -587,7 +587,7 @@
         "bossName": "熔炉典狱长",
         "bossHp": "260 / 260",
         "enemyCount": "敌人 1",
-        "totalFlowMsIncludingFirstReward": 17102,
+        "totalFlowMsIncludingFirstReward": 18358,
         "loopLogCount": 5
       }
     },
@@ -599,7 +599,7 @@
         "hpBefore": "260 / 260",
         "hpAfter": "208 / 260",
         "aimed": {
-          "dist": 2.0458000000000003,
+          "dist": 2.2458000000000005,
           "wanted": -3.141592653589793
         },
         "damagedBoss": true,
@@ -623,9 +623,9 @@
           "enemies": 0,
           "score": 354,
           "seed": "777",
-          "x": 2.880369271594575e-17,
-          "z": 1.0608000000000022,
-          "yaw": -3.141592653589793,
+          "x": 0,
+          "z": 0.8256000000000022,
+          "yaw": 3.141592653589793,
           "upgrades": {
             "ember_edge": 0,
             "ember_nova": 1,
@@ -640,7 +640,7 @@
             "gale_echo": 1,
             "gale_dance": 1
           },
-          "fps": 3.6,
+          "fps": 3.4,
           "paused": false,
           "isXR": false,
           "targets": []
@@ -648,7 +648,7 @@
         "texts": {
           "result-title": "胜利",
           "result-subtitle": "熔炉典狱长已被击败，回廊的余烬重归寂静。",
-          "result-time": "00:09",
+          "result-time": "00:08",
           "result-room": "第 7 / 7 层",
           "result-kills": "22",
           "result-score": "354",
@@ -695,7 +695,7 @@
               "seed": "777",
               "result": "victory",
               "room": 6,
-              "date": "2027-01-02T11:33:55.760Z"
+              "date": "2027-01-02T12:42:13.900Z"
             }
           ]
         },
@@ -743,7 +743,7 @@
       "detail": {
         "invincibleResult": true,
         "setHpResult": true,
-        "defeatLatencyMs": 2865,
+        "defeatLatencyMs": 3641,
         "phase": "defeat",
         "hp": 0,
         "title": "失败",
@@ -789,13 +789,13 @@
               "seed": "777",
               "result": "victory",
               "room": 6,
-              "date": "2027-01-02T11:33:55.760Z"
+              "date": "2027-01-02T12:42:13.900Z"
             },
             {
               "seed": "778",
               "result": "defeat",
               "room": 0,
-              "date": "2027-01-02T11:33:59.336Z"
+              "date": "2027-01-02T12:42:18.594Z"
             }
           ]
         }
@@ -827,8 +827,8 @@
       "detail": {
         "visible": true,
         "mode": "桌面",
-        "fps": "7",
-        "frame": "136.8 ms",
+        "fps": "8",
+        "frame": "127.5 ms",
         "draw": "44 meshes",
         "meshes": "44 网格 · 0 弹丸",
         "paused": true
@@ -858,14 +858,14 @@
       "pass": true,
       "detail": {
         "paused": false,
-        "movedMeters": 0.63,
+        "movedMeters": 0.84,
         "from": {
           "x": 0,
           "z": 5.16
         },
         "to": {
           "x": 0,
-          "z": 4.53
+          "z": 4.32
         }
       }
     },
@@ -1107,7 +1107,7 @@
           "z": 6.2,
           "yaw": 3.141592653589793,
           "upgrades": {},
-          "fps": 5,
+          "fps": 4.9,
           "paused": false,
           "isXR": false
         },
@@ -1183,7 +1183,7 @@
           "z": 6.2,
           "yaw": 3.141592653589793,
           "upgrades": {},
-          "fps": 20.9,
+          "fps": 18.3,
           "paused": false,
           "isXR": false
         },
@@ -1213,51 +1213,55 @@
   "screenshots": [
     {
       "file": "01-title.png",
-      "bytes": 1108135
+      "bytes": 1108025
     },
     {
       "file": "02-combat.png",
-      "bytes": 815080
+      "bytes": 815428
     },
     {
       "file": "03-fight.png",
-      "bytes": 958080
+      "bytes": 946407
+    },
+    {
+      "file": "03b-sword-qi.png",
+      "bytes": 776963
     },
     {
       "file": "04-reward.png",
-      "bytes": 780797
+      "bytes": 772234
     },
     {
       "file": "05-boss.png",
-      "bytes": 991065
+      "bytes": 987673
     },
     {
       "file": "06-victory.png",
-      "bytes": 709079
+      "bytes": 706504
     },
     {
       "file": "07-defeat.png",
-      "bytes": 608043
+      "bytes": 608107
     },
     {
       "file": "10-perf-panel.png",
-      "bytes": 611470
+      "bytes": 609514
     },
     {
       "file": "08-settings.png",
-      "bytes": 381742
+      "bytes": 386402
     },
     {
       "file": "08b-settings-persisted.png",
-      "bytes": 522574
+      "bytes": 522514
     },
     {
       "file": "11-xr-unsupported.png",
-      "bytes": 1101299
+      "bytes": 1100008
     },
     {
       "file": "09-mobile-title.png",
-      "bytes": 297276
+      "bytes": 297386
     }
   ],
   "verdict": "pass",

@@ -60,15 +60,16 @@ describe('X 型双剑气（能量制）', () => {
     expect(PLAYER_BASE.swordQiDistance).toBeCloseTo(3, 6);
     expect(PLAYER_BASE.swordQiHalfAngleDeg).toBe(45);
     expect(PLAYER_BASE.swordQiEnergyMax).toBe(100);
-    expect(PLAYER_BASE.swordQiEnergyPerHit).toBe(16);
+    expect(PLAYER_BASE.swordQiEnergyPerHit).toBe(25);
     expect(PLAYER_BASE.swordQiEnergyCritMultiplier).toBe(1.5);
+    expect(PLAYER_BASE.swordQiEnergyParry).toBe(20);
     const engine = new RunEngine('test-seed');
     expect(engine.state.player.swordQiEnergy).toBe(0);
     expect(engine.state.player.swordQiEnergyMax).toBe(100);
     expect(engine.state.swordQiWaves).toHaveLength(0);
   });
 
-  it('普通攻击命中充能：命中 +16、暴击 +24，满槽一次性发出 swordQiReady', () => {
+  it('普通攻击命中充能：命中 +25、暴击 +37.5，四次命中满槽一次性发出 swordQiReady', () => {
     const normal: RandomSource = { next: () => 0.999, chance: () => false };
     const engine = quietEngine('test-seed', normal);
     const p = engine.state.player;
@@ -78,16 +79,16 @@ describe('X 型双剑气（能量制）', () => {
     (a as EnemyState).hp = 999999;
 
     engine.update(0.02, inp({ attack: true }));
-    expect(p.swordQiEnergy).toBe(16);
+    expect(p.swordQiEnergy).toBe(25);
     expect(readyEvents(engine.state.events)).toHaveLength(0);
 
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 2; i++) {
       // 桌面攻击冷却 0.55s：每帧推进到冷却结束再出手。
       for (let t = 0; t < 20 && p.attackCooldown > 0; t++) engine.update(0.05, inp());
       engine.update(0.02, inp({ attack: true }));
     }
-    // 16 × 6 = 96 < 100，仍未满。
-    expect(p.swordQiEnergy).toBe(96);
+    // 25 × 3 = 75 < 100，仍未满。
+    expect(p.swordQiEnergy).toBe(75);
     expect(readyEvents(engine.state.events)).toHaveLength(0);
     expect(qiEvents(engine.state.events)).toHaveLength(0);
 
@@ -103,7 +104,7 @@ describe('X 型双剑气（能量制）', () => {
     expect(readyEvents(engine.state.events)).toHaveLength(0);
   });
 
-  it('暴击命中按 1.5 倍充能（+24）', () => {
+  it('暴击命中按 1.5 倍充能（+37.5）', () => {
     const always: RandomSource = { next: () => 0, chance: () => true };
     const engine = quietEngine('test-seed', always);
     const p = engine.state.player;
@@ -111,7 +112,7 @@ describe('X 型双剑气（能量制）', () => {
     freeze(a as EnemyState, 0, 4.9);
     (a as EnemyState).hp = 999999;
     engine.update(0.02, inp({ attack: true }));
-    expect(p.swordQiEnergy).toBe(24);
+    expect(p.swordQiEnergy).toBe(37.5);
   });
 
   it('能量未满时按 Q 不释放；满槽后释放并清空能量', () => {
@@ -204,7 +205,7 @@ describe('X 型双剑气（能量制）', () => {
     expect(engine.state.swordQiWaves).toHaveLength(0);
   });
 
-  it('波前扫过可同时清空房间；换房会重置剑气能量', () => {
+  it('波前扫过可同时清空房间；换房保留未释放的剑气能量', () => {
     const engine = quietEngine('test-seed');
     const p = engine.state.player;
     p.swordQiEnergy = 100;
@@ -227,8 +228,58 @@ describe('X 型双剑气（能量制）', () => {
 
     engine.debugSkipToRoom((engine.state.roomIndex + 1) % 6);
     expect(engine.state.phase).toBe('combat');
-    expect(engine.state.player.swordQiEnergy).toBe(0);
+    expect(engine.state.player.swordQiEnergy).toBe(0); // 已释放，保持清空
     expect(engine.state.swordQiWaves).toHaveLength(0);
+
+    // 未释放的部分充能跨房间保留
+    engine.state.player.swordQiEnergy = 50;
+    engine.debugSkipToRoom((engine.state.roomIndex + 1) % 6);
+    expect(engine.state.player.swordQiEnergy).toBe(50);
+  });
+
+  it('弹反成功额外 +20 剑气能量', () => {
+    const normal: RandomSource = { next: () => 0.999, chance: () => false };
+    const engine = new RunEngine('test-seed', { combatRng: normal });
+    const p = engine.state.player;
+    const [a, ...others] = engine.state.enemies as EnemyState[];
+    // 第一只敌人 0.05s 帧步进：0.4s windup → 第 8 帧结算；其余敌人移远。
+    a!.x = 0;
+    a!.z = 4.8;
+    a!.attackCooldownRemaining = 0;
+    a!.windupRemaining = 0;
+    a!.pendingAttack = null;
+    a!.frozenRemaining = 0;
+    a!.state = 'chase';
+    for (const o of others) freeze(o, 8, -8);
+
+    let parried = false;
+    for (let f = 0; f < 10; f++) {
+      engine.update(0.05, inp({ block: f >= 6 }));
+      if (engine.state.events.some((e) => e.type === 'parry')) parried = true;
+    }
+    expect(parried).toBe(true);
+    expect(p.swordQiEnergy).toBe(PLAYER_BASE.swordQiEnergyParry);
+  });
+
+  it('首个普通房的真实敌人数可在房内攒满 100（不再需要跨房攒能）', () => {
+    const normal: RandomSource = { next: () => 0.999, chance: () => false };
+    const engine = new RunEngine('test-seed', { combatRng: normal });
+    const p = engine.state.player;
+    expect(engine.state.roomIndex).toBe(0);
+    expect(engine.state.enemies).toHaveLength(2); // 两只噬烬者，各 30 HP → 共 6 次 14 伤害命中
+
+    const [a, b] = engine.state.enemies as EnemyState[];
+    freeze(a as EnemyState, 0, 4.9);
+    freeze(b as EnemyState, 0.6, 4.5);
+    (a as EnemyState).hp = 999999;
+    (b as EnemyState).hp = 999999;
+
+    for (let i = 0; i < 4; i++) {
+      for (let t = 0; t < 20 && p.attackCooldown > 0; t++) engine.update(0.05, inp());
+      engine.update(0.02, inp({ attack: true }));
+    }
+    expect(p.swordQiEnergy).toBe(100);
+    expect(readyEvents(engine.state.events)).toHaveLength(1);
   });
 
   it('独立于余烬冲刺冷却：剑气不消耗冲刺，也不受冲刺冷却限制', () => {
