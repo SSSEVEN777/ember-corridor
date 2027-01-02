@@ -503,7 +503,7 @@ describe('数据表：升级 / 玩家 / 敌人 / 房间模板', () => {
     expect(UPGRADE_VALUES.galeFeather).toEqual({ moveSpeedBonusPerStack: 0.12 });
     expect(UPGRADE_VALUES.galeCrit).toEqual({ critChanceBonusPerStack: 0.1 });
     expect(UPGRADE_VALUES.galeEcho).toEqual({ chancePerStack: 0.25, damageRatio: 0.6 });
-    expect(UPGRADE_VALUES.galeDance).toEqual({ cooldownMultiplierPerStack: 0.85 });
+    expect(UPGRADE_VALUES.galeDance).toEqual({ cooldownMultiplierPerStack: 0.85, damageMultiplierPerStack: 1.25 });
   });
 
   it('ENEMY_DEFS：三种普通敌人数值', () => {

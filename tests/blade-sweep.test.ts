@@ -119,7 +119,8 @@ describe('VR 真实剑刃轨迹命中', () => {
     expect(hitEvents.map((h) => h.targetId)).toEqual([back.id]);
     expect(front.hp).toBe(hpFront);
     expect(back.hp).toBe(hpBack - (hitEvents[0]?.damage ?? 0));
-    expect(engine.state.player.attackCooldown).toBeCloseTo(engine.state.player.attackCooldownMax, 6);
+    // VR 轨迹挥砍已取消固定攻击冷却，不写入 attackCooldown
+    expect(engine.state.player.attackCooldown).toBe(0);
   });
 
   it('一次挥砍可同时命中多个敌人，每个敌人只结算一次', () => {
@@ -146,11 +147,11 @@ describe('VR 真实剑刃轨迹命中', () => {
     expect(attacks(engine.state.events)[0]?.targetId).toBe(a.id);
   });
 
-  it('提供空轨迹时挥空，不自动索敌，但仍进入冷却', () => {
+  it('提供空轨迹时挥空不自动索敌且不进冷却；紧接着的命中轨迹立即结算', () => {
     const engine = quietEngine();
     const p = engine.state.player;
     const [front, ...rest] = engine.state.enemies as [EnemyState, ...EnemyState[]];
-    place(front, p.x, p.z + 1.0);
+    place(front, p.x, p.z - 1.05);
     parkRest(engine, [front]);
     for (const e of rest) e.hp = 9999;
     const hpFront = front.hp;
@@ -159,12 +160,14 @@ describe('VR 真实剑刃轨迹命中', () => {
     expect(hits(engine.state.events)).toHaveLength(0);
     expect(attacks(engine.state.events)[0]?.targetId).toBeNull();
     expect(front.hp).toBe(hpFront);
-    expect(engine.state.player.attackCooldown).toBeGreaterThan(0);
+    expect(engine.state.player.attackCooldown).toBe(0);
 
-    // 冷却中即使递上会命中的轨迹也不能再次出刀。
+    // 无冷却：紧接着递上会命中的轨迹立即出刀命中。
+    place(front, p.x, p.z - 1.05);
     engine.update(0.02, inp({ attack: true, meleeSweep: [bladeBehindPlayer(engine)] }));
-    expect(hits(engine.state.events)).toHaveLength(0);
-    expect(attacks(engine.state.events)).toHaveLength(0);
+    expect(attacks(engine.state.events)).toHaveLength(1);
+    expect(hits(engine.state.events).map((h) => h.targetId)).toEqual([front.id]);
+    expect(engine.state.player.attackCooldown).toBe(0);
   });
 
   it('不提供 meleeSweep 时完整保留桌面端自动索敌（剑刃扫不到也命中正面最近敌人）', () => {
@@ -217,7 +220,7 @@ describe('VR 真实剑刃轨迹命中', () => {
     expect(front.hp).toBe(hp);
   });
 
-  it('轨迹判定不受自动索敌距离/朝向限制；再次出刀仍须等冷却结束', () => {
+  it('轨迹判定不受自动索敌距离/朝向限制；取消冷却后下一次挥砍无需等待即可再次命中', () => {
     const engine = quietEngine();
     const p = engine.state.player;
     const [target, ...rest] = engine.state.enemies as [EnemyState, ...EnemyState[]];
@@ -230,13 +233,31 @@ describe('VR 真实剑刃轨迹命中', () => {
     engine.update(0.02, inp({ attack: true, meleeSweep: sweep }));
     expect(hits(engine.state.events).map((h) => h.targetId)).toEqual([target.id]);
     expect(target.hp).toBeLessThan(hp);
-    // 冷却期间同一轨迹不再命中。
-    engine.update(0.02, inp({ attack: true, meleeSweep: sweep }));
-    expect(hits(engine.state.events)).toHaveLength(0);
-    // 冷却结束后同一轨迹可再次命中。
-    for (let i = 0; i < 12; i++) engine.update(0.05, inp({ meleeSweep: sweep }));
-    place(target, p.x + 3.8, p.z); // 等待期间敌人 AI 会移动；重新放回原受击位置。
+    // 无冷却：下一次挥砍立即命中，无需等待。
+    place(target, p.x + 3.8, p.z);
     engine.update(0.02, inp({ attack: true, meleeSweep: sweep }));
     expect(hits(engine.state.events).map((h) => h.targetId)).toEqual([target.id]);
+    expect(p.attackCooldown).toBe(0);
+  });
+
+  it('gale_dance 对无冷却 VR 挥砍同样提供普攻增伤（1 层 ×1.25、2 层 ×1.5625）', () => {
+    const damageAt = (stacks: number): number => {
+      const engine = quietEngine();
+      engine.state.upgrades.gale_dance = stacks;
+      const p = engine.state.player;
+      const target = engine.state.enemies[0] as EnemyState;
+      for (const e of engine.state.enemies) place(e, -8, -8);
+      place(target, p.x, p.z - 1.05);
+      target.hp = 5000;
+      target.maxHp = 5000;
+      engine.update(0.02, inp({ attack: true, meleeSweep: [bladeBehindPlayer(engine)] }));
+      const h = hits(engine.state.events)[0];
+      expect(h).toBeDefined();
+      expect(p.attackCooldown).toBe(0);
+      return h?.damage ?? 0;
+    };
+    expect(damageAt(0)).toBe(14);
+    expect(damageAt(1)).toBe(17.5);
+    expect(damageAt(2)).toBe(21.88);
   });
 });

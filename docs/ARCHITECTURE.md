@@ -122,7 +122,7 @@ interface InputState {
 }
 ```
 
-`BladeContact` 为 `{ baseX, baseZ, tipX, tipZ }`（剑根/剑尖在地面上的投影）。VR 每帧挥砍时传入单帧样本数组；核心把它们连成时间序列，逐敌人检测剑身静止线段、相邻帧剑根/尖端运动边与敌人圆的相交，以及扫掠四边形是否包含圆心。非法样本（NaN/Infinity/退化线段）会被跳过并断开前后桥接；空数组表示挥空，仍会触发攻击冷却。桌面 `gatherInput` 不写 `meleeSweep`，因此原自动索敌逻辑保持不变。
+`BladeContact` 为 `{ baseX, baseZ, tipX, tipZ }`（剑根/剑尖在地面上的投影）。VR 每帧挥砍时传入单帧样本数组；核心把它们连成时间序列，逐敌人检测剑身静止线段、相邻帧剑根/尖端运动边与敌人圆的相交，以及扫掠四边形是否包含圆心。非法样本（NaN/Infinity/退化线段）会被跳过并断开前后桥接；空数组表示挥空。提供 `meleeSweep` 的 VR 轨迹挥砍**无固定攻击冷却、不写入 `attackCooldown`**，攻速由玩家真实挥臂回摆（`SwingDetector` 重新武装 + 0.2s 最短间隔）决定。桌面 `gatherInput` 不写 `meleeSweep`，仍走 0.55s 冷却与原自动索敌逻辑。
 
 | 生产者 | 产生内容 |
 |---|---|

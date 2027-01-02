@@ -192,7 +192,7 @@ interface RunState {
 | `blockReduction` | 格挡减伤比例（0.70 ~ 0.95）= min(0.95, 0.7 + 0.25 × frost_armor 层数)；与是否正在格挡无关 |
 | `invulnerableRemaining` | 余烬冲刺无敌帧剩余（秒）；>0 时 `damagePlayer` 直接忽略且不产生事件/特效 |
 | `attackCooldown` | 攻击剩余冷却（秒）；≤ 0 可出手 |
-| `attackCooldownMax` | 当前有效攻击冷却总时长 = 0.55 × 0.85^gale_dance 层数（1 层 0.4675，2 层 0.397375） |
+| `attackCooldownMax` | 当前桌面攻击冷却总时长 = 0.55 × 0.85^gale_dance 层数（1 层 0.4675，2 层 0.397375）；VR `meleeSweep` 挥砍不受冷却限制也不写入冷却 |
 | `skillCooldown` | 技能剩余冷却（秒） |
 | `skillCooldownMax` | 恒 6 |
 | `damage` | 基础攻击伤害 14（不随升级变化；升级以倍率 / 附加效果体现） |
@@ -410,7 +410,7 @@ drawRewardOptions(seed: string, roomIndex: number, upgrades: Readonly<Record<Upg
 | `gale_feather` | 疾风羽 | 疾风 gale | common | `moveSpeed = 4.2 × (1 + 0.12n)`（4.704 / 5.208 m/s）；格挡中仍减半。 |
 | `gale_crit` | 锐眼 | 疾风 | common | `critChance = 0.05 + 0.10n`（0.15 / 0.25）。 |
 | `gale_echo` | 回响 | 疾风 | rare | 主攻击命中且目标存活后，以 `0.25n` 概率追加一次 `round2(主伤害 × 0.6)` 的伤害（`source: 'echo'`，`echo: true`），不暴击、不参与任何倍率 / 附魔 / 计数、不再触发回响。 |
-| `gale_dance` | 风舞 | 疾风 | epic | 攻击冷却 = `0.55 × 0.85^n`（0.4675 / 0.397375）；已处于冷却时取 `min(当前剩余, 新上限)`，不返还已过去的冷却。 |
+| `gale_dance` | 风舞 | 疾风 | epic | 普攻伤害 `×1.25^n`；桌面攻击冷却 `= 0.55 × 0.85^n`（VR `meleeSweep` 无冷却，只享增伤）。 |
 
 - 升级的"层数效果"在选取时立即生效（`refreshDerived`）；`ember_edge / frost_touch` 已有灼烧 / 减速的敌人在升级后不会自动升层，**下次命中**时才按新层数刷新（灼烧 / 减速层数在命中时快照，不随后续升级回溯变化）。
 - 升级池：`UPGRADES`（数组，顺序即上表顺序）、`UPGRADE_IDS`（id 数组）、`UPGRADE_BY_ID: Record<UpgradeId, UpgradeDef>`（`{ id, name, archetype, archetypeName, rarity, maxStacks, description }`）、`createEmptyUpgrades()`（返回 12 个 key 全 0 的新对象）、`MAX_UPGRADE_STACKS = 2`、`ARCHETYPE_NAMES = { ember: '余烬', frost: '霜蚀', gale: '疾风' }`、`UPGRADE_VALUES`（见源码）。

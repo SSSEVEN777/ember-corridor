@@ -458,8 +458,8 @@ export class RunEngine {
       return;
     }
 
-    // ---- 5. 普通攻击（按住 + 冷却） ----
-    if (input.attack === true && p.attackCooldown <= 0) {
+    // ---- 5. 普通攻击（桌面按住连发有冷却；VR 剑刃轨迹挥砍无固定冷却） ----
+    if (input.attack === true && (input.meleeSweep !== undefined || p.attackCooldown <= 0)) {
       this.playerAttack(input);
       if (state.phase === 'combat') this.checkRoomCleared();
       if (state.phase !== 'combat') {
@@ -623,9 +623,8 @@ export class RunEngine {
       }
     }
 
-    p.attackCooldown = p.attackCooldownMax;
-
-    // VR：剑刃轨迹是本次普通攻击唯一的命中依据（不读取玩家朝向/攻击距离角锥）。
+    // VR：剑刃轨迹是本次普通攻击唯一的命中依据（不读取玩家朝向/攻击距离角锥），
+    // 且不进入攻击冷却——攻速完全由玩家真实挥臂与回摆重新武装决定；桌面保留冷却。
     const sweep = input.meleeSweep;
     if (sweep !== undefined) {
       const sweepHits: { enemy: EnemyState; d: number }[] = [];
@@ -656,6 +655,7 @@ export class RunEngine {
       return;
     }
 
+    p.attackCooldown = p.attackCooldownMax;
     let target: EnemyState | null = null;
     let bestDist = Number.POSITIVE_INFINITY;
     for (let i = 0; i < state.enemies.length; i++) {
@@ -769,7 +769,7 @@ export class RunEngine {
     const p = state.player;
     const u = state.upgrades;
 
-    let dmg = p.damage * (crit ? p.critMultiplier : 1);
+    let dmg = p.damage * (crit ? p.critMultiplier : 1) * Math.pow(UPGRADE_VALUES.galeDance.damageMultiplierPerStack, u.gale_dance);
 
     const brandStacks = u.ember_brand;
     if (brandStacks > 0 && target.burnRemaining > 0 && target.burnStacks > 0) {

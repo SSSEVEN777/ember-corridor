@@ -65,7 +65,7 @@ export const ANGLE_EPSILON = 1e-9;
 export const PLAYER_BASE = {
   maxHp: 100,
   damage: 14,
-  /** 攻击冷却总时长（秒）；实际冷却 = 0.55 × 0.85^gale_dance。 */
+  /** 桌面自动索敌攻击冷却总时长（秒），× 0.85^gale_dance；VR 剑刃挥砍无固定冷却。 */
   attackCooldown: 0.55,
   /** 自动索敌距离（圆心到圆心）。 */
   attackRange: 3.0,
@@ -121,7 +121,7 @@ export const UPGRADE_VALUES = {
   galeFeather: { moveSpeedBonusPerStack: 0.12 },
   galeCrit: { critChanceBonusPerStack: 0.1 },
   galeEcho: { chancePerStack: 0.25, damageRatio: 0.6 },
-  galeDance: { cooldownMultiplierPerStack: 0.85 },
+  galeDance: { cooldownMultiplierPerStack: 0.85, damageMultiplierPerStack: 1.25 },
 } as const;
 
 export const ARCHETYPE_NAMES: Record<Archetype, string> = {
@@ -240,7 +240,7 @@ export const UPGRADES: readonly UpgradeDef[] = [
     archetypeName: '疾风',
     rarity: 'epic',
     maxStacks: 2,
-    description: '攻击冷却 ×0.85^层数（1 层 0.85，2 层 0.7225）。',
+    description: '普攻伤害 ×1.25^层数；桌面攻击冷却 ×0.85^层数（VR 挥剑已无冷却，只享增伤）。',
   },
 ];
 

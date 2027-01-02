@@ -85,10 +85,8 @@ const LOBBY_X = 0;
 const LOBBY_Z = 6.2;
 const LOBBY_YAW = Math.PI;
 const PERF_INTERVAL_MS = 250;
-/** VR 挥舞边沿后等待剑刃扫过敌人的最短时间（秒）。 */
-const VR_MELEE_SETTLE_DELAY = 0.24;
-/** 即使攻击冷却未结束，也最迟在该时间内结算本次挥砍（秒）。 */
-const VR_MELEE_MAX_SETTLE_DELAY = 0.55;
+/** VR 挥舞边沿后等待剑刃扫过敌人的最短时间（秒）；VR 挥砍无攻击冷却，扫够轨迹即结算。 */
+const VR_MELEE_SETTLE_DELAY = 0.12;
 /** 结算时额外向前包含的挥舞开始前轨迹时长（秒）。 */
 const VR_BLADE_PRE_WINDOW = 0.06;
 
@@ -215,7 +213,7 @@ function boot(): void {
   let swordQiQueued = false;
   /** XR 挥舞边沿后延迟结算，让整段剑刃轨迹扫过敌人后再判定命中。 */
   const bladeRecorder = new BladeContactRecorder();
-  let pendingVrSwing: { startedAt: number } | null = null;
+  const pendingVrSwings: { startedAt: number }[] = [];
   let vrMeleeAttack = false;
   let vrMeleeSweep: readonly BladeContact[] = [];
   let pointerLocked = false;
@@ -423,7 +421,7 @@ function boot(): void {
     keys.clear();
     clearActionFlags();
     bladeRecorder.reset();
-    pendingVrSwing = null;
+    pendingVrSwings.length = 0;
     vrMeleeAttack = false;
     vrMeleeSweep = [];
   }
@@ -1282,28 +1280,28 @@ function boot(): void {
     if (game) {
       state = game.state;
       if (!paused && !overlays.hasModal() && state.phase === 'combat') {
-        // 每帧记录实体剑刃线段（世界坐标与战斗坐标一致），并在挥舞边沿后延迟结算整段轨迹。
+        // 每帧记录实体剑刃线段（世界坐标与战斗坐标一致），并在挥舞边沿后短延迟结算整段轨迹（VR 无冷却）。
         const nowSec = performance.now() / 1000;
         vrMeleeAttack = false;
         vrMeleeSweep = [];
         if (xr.isInXr && xf !== null) {
           const contact = stage.getSwordBladeContact();
           bladeRecorder.push(nowSec, contact ? { t: nowSec, ...contact } : null);
-          if (xf.meleeSwingEdge && pendingVrSwing === null) {
-            pendingVrSwing = { startedAt: nowSec };
+          if (xf.meleeSwingEdge) {
+            // 无冷却连挥时最多缓存 2 次待结算挥砍，快速二连挥不会被前一刀窗口吞掉。
+            if (pendingVrSwings.length >= 2) pendingVrSwings.shift();
+            pendingVrSwings.push({ startedAt: nowSec });
           }
-          if (pendingVrSwing !== null) {
-            const elapsed = nowSec - pendingVrSwing.startedAt;
-            const cooldown = state.player.attackCooldown;
-            if ((elapsed >= VR_MELEE_SETTLE_DELAY && cooldown <= 0.0001) || elapsed >= VR_MELEE_MAX_SETTLE_DELAY) {
-              vrMeleeSweep = bladeRecorder.since(pendingVrSwing.startedAt - VR_BLADE_PRE_WINDOW);
-              vrMeleeAttack = true;
-              pendingVrSwing = null;
-            }
+          while (pendingVrSwings.length > 0) {
+            const head = pendingVrSwings[0];
+            if (!head || nowSec - head.startedAt < VR_MELEE_SETTLE_DELAY) break;
+            pendingVrSwings.shift();
+            vrMeleeSweep = vrMeleeSweep.concat(bladeRecorder.since(head.startedAt - VR_BLADE_PRE_WINDOW));
+            vrMeleeAttack = true;
           }
         } else {
           bladeRecorder.reset();
-          pendingVrSwing = null;
+          pendingVrSwings.length = 0;
         }
         const input = gatherInput(dt, xf, vrMeleeAttack, vrMeleeSweep);
         // 命中顿帧只放慢核心战斗判定；视觉与相机仍按真实 dt 推进（VR 中关闭顿帧以保舒适）

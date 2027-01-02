@@ -186,7 +186,8 @@ export interface InputState {
   attackDirZ?: number;
   /**
    * 可选：VR 剑刃在战斗世界 (x,z) 平面的真实扫掠轨迹（由剑根到剑尖的线段样本组成）。
-   * 提供时普通攻击只命中轨迹扫过的敌人（空数组 = 挥空）；不提供时沿用桌面端自动索敌。
+   * 提供时普通攻击只命中轨迹扫过的敌人（空数组 = 挥空），无攻击冷却且不写入 attackCooldown；
+   * 不提供时沿用桌面端自动索敌与冷却。
    */
   meleeSweep?: readonly BladeContact[];
 }
@@ -280,9 +281,9 @@ export interface PlayerState {
   blockReduction: number;
   /** 余烬冲刺无敌帧剩余时间（秒）。 */
   invulnerableRemaining: number;
-  /** 攻击剩余冷却（秒）；<= 0 时可以出手。 */
+  /** 桌面攻击剩余冷却（秒）；<= 0 时可以出手。VR meleeSweep 挥砍不受此值限制也不会写入它。 */
   attackCooldown: number;
-  /** 当前有效攻击冷却总时长：0.55 × 0.85^wind_dance 层数。 */
+  /** 当前桌面攻击冷却总时长：0.55 × 0.85^gale_dance 层数。 */
   attackCooldownMax: number;
   /** 技能剩余冷却（秒）。 */
   skillCooldown: number;
