@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>正在返回 · 余烬回廊</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: #120b08; color: #f6e7d4; font-family: "Microsoft YaHei", system-ui, sans-serif; text-align: center; }
+    a { color: #ffbe6b; font-size: 20px; }
+  </style>
+</head>
+<body>
+  <div>
+    <p>页面不存在，正在返回游戏主页…</p>
+    <p><a href="/ember-corridor/">点击进入《余烬回廊》</a></p>
+  </div>
+  <script>
+    // 保留 ?debug=1 等查询参数，回到正确的游戏入口
+    location.replace('/ember-corridor/' + location.search + location.hash);
+  </script>
+</body>
+</html>
