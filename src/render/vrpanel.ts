@@ -61,6 +61,8 @@ export interface VrPanelModel {
   readonly score: number;
   /** 剑气冷却剩余秒数；0 表示就绪。可选，用于 VR 面板底部提示。 */
   readonly swordQiCooldown?: number;
+  /** 终结技充能：蓄满后下一次攻击自动释放烈焰回旋斩。 */
+  readonly finisher?: { readonly charge: number; readonly max: number; readonly ready: boolean };
   /** 当前连击数（≥2 显示）与档位文案。 */
   readonly combo?: { readonly count: number; readonly label: string };
   /** 短暂的多杀 / 升档播报文案。 */
@@ -213,7 +215,9 @@ export class VrPanel {
     if (m.phase === 'combat') {
       const boss = m.boss ? `${Math.ceil(m.boss.hp)}/${m.boss.maxHp}` : '-';
       const qi = m.swordQiCooldown !== undefined ? Math.ceil(m.swordQiCooldown * 2) / 2 : '-';
-      return `c:${Math.ceil(m.hp)}/${m.maxHp}:${m.roomIndex}:${m.enemies}:${boss}:${m.score}:${qi}`;
+      const fin = m.finisher ? `${m.finisher.charge}/${m.finisher.ready ? 'R' : ''}` : '-';
+      const combo = m.combo && m.combo.count >= 2 ? `${m.combo.count}:${m.combo.label}` : '-';
+      return `c:${Math.ceil(m.hp)}/${m.maxHp}:${m.roomIndex}:${m.enemies}:${boss}:${m.score}:${qi}:${fin}:${combo}:${m.killBanner ?? ''}`;
     }
     if (m.phase === 'victory' || m.phase === 'defeat') {
       return `${m.phase}:${m.result}:${Math.floor(m.elapsed)}:${m.kills}:${m.embers}:${m.roomsCleared}:${m.seed}`;
@@ -429,6 +433,22 @@ export class VrPanel {
     this.font(24, '700');
     ctx.fillStyle = C.warmWhite;
     ctx.fillText(`${Math.ceil(m.hp)} / ${Math.ceil(m.maxHp)}`, barX + barW + 16, barY + barH / 2 + 1);
+
+    // 终结技充能条（HP 条下方）
+    if (m.finisher) {
+      const fy = 62;
+      const fh = 12;
+      const ratio = m.finisher.max > 0 ? Math.max(0, Math.min(1, m.finisher.charge / m.finisher.max)) : 0;
+      ctx.fillStyle = '#2B1416';
+      roundRect(ctx, barX, fy, barW, fh, 5);
+      ctx.fill();
+      ctx.fillStyle = m.finisher.ready ? C.amberHot : '#D9563B';
+      roundRect(ctx, barX, fy, Math.max(4, barW * ratio), fh, 5);
+      ctx.fill();
+      this.font(18, '700');
+      ctx.fillStyle = m.finisher.ready ? C.amberHot : C.muted;
+      ctx.fillText(m.finisher.ready ? '终结技 就绪！下一刀' : `终结技 ${m.finisher.charge}/${m.finisher.max}`, barX + barW + 12, fy + fh, 180);
+    }
 
     // 房间 & 敌人
     this.font(26, '700');

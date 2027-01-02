@@ -19,6 +19,7 @@ import {
   BOSS_DEF,
   BOSS_ROOM_INDEX,
   ENEMY_DEFS,
+  FINISHER,
   MAX_DT,
   MAX_EFFECTS,
   MAX_EVENTS,
@@ -30,6 +31,7 @@ import {
   TOTAL_ROOMS,
   UPGRADE_BY_ID,
   UPGRADE_VALUES,
+  VR_SWING_SPEED,
   createEmptyUpgrades,
 } from '../data/content';
 import {
@@ -116,6 +118,9 @@ function createInitialPlayer(upgrades: Record<UpgradeId, number>): PlayerState {
     critChance: PLAYER_BASE.critChance,
     critMultiplier: PLAYER_BASE.critMultiplier,
     moveSpeed: PLAYER_BASE.moveSpeed,
+    finisherCharge: 0,
+    finisherMax: FINISHER.maxCharge,
+    finisherReady: false,
   };
 }
 
@@ -611,6 +616,12 @@ export class RunEngine {
   private playerAttack(input: InputState): void {
     const state = this.state;
     const p = state.player;
+    // 终结技满槽：本次普通攻击 / VR 挥砍（即使挥空）替换为烈焰回旋斩并清空充能。
+    if (p.finisherReady) {
+      if (input.meleeSweep === undefined) p.attackCooldown = p.attackCooldownMax;
+      this.castFinisher();
+      return;
+    }
     let aimX = Math.sin(p.yaw);
     let aimZ = Math.cos(p.yaw);
     const ox = input.attackDirX;
@@ -627,6 +638,14 @@ export class RunEngine {
     // 且不进入攻击冷却——攻速完全由玩家真实挥臂与回摆重新武装决定；桌面保留冷却。
     const sweep = input.meleeSweep;
     if (sweep !== undefined) {
+      // 挥速加伤：剑速 ≤ 2.2 m/s 为 1.0 倍，之后每 m/s +0.28，封顶 1.8 倍。
+      const rawSpeed = input.meleeSpeed;
+      const speed = typeof rawSpeed === 'number' && Number.isFinite(rawSpeed) ? rawSpeed : VR_SWING_SPEED.baseSpeed;
+      const speedFactor = clamp(
+        1 + (speed - VR_SWING_SPEED.baseSpeed) * VR_SWING_SPEED.gainPerMps,
+        1,
+        VR_SWING_SPEED.maxMultiplier,
+      );
       const sweepHits: { enemy: EnemyState; d: number }[] = [];
       for (let i = 0; i < state.enemies.length; i++) {
         const e = state.enemies[i] as EnemyState;
@@ -643,6 +662,7 @@ export class RunEngine {
         aimedX: aimX,
         aimedZ: aimZ,
         targetId: sweepHits.length > 0 ? (sweepHits[0] as { enemy: EnemyState }).enemy.id : null,
+        speedFactor,
       });
       for (let i = 0; i < sweepHits.length; i++) {
         if (state.phase !== 'combat') break;
@@ -650,7 +670,7 @@ export class RunEngine {
         // 前一目标的余烬新星等效果可能已将其击杀；一次挥砍对每个敌人最多结算一次。
         if (target.hp <= 0 || !state.enemies.includes(target)) continue;
         const crit = this.combatRng.chance(p.critChance);
-        this.resolvePlayerHit(target, crit);
+        this.resolvePlayerHit(target, crit, { sweep: true, speedFactor });
       }
       return;
     }
@@ -688,6 +708,77 @@ export class RunEngine {
 
     const crit = this.combatRng.chance(p.critChance);
     this.resolvePlayerHit(target, crit);
+  }
+
+  /** 灰烬盾卫正面 ±60° 且未处于硬直时返回 true（正面减伤 / VR 弹刀 / 终结技破盾都以此为准）。 */
+  private isWardenFrontal(target: EnemyState): boolean {
+    if (target.kind !== 'warden') return false;
+    if (target.staggerRemaining > 0 || target.state === 'stagger') return false;
+    const p = this.state.player;
+    const fx = Math.sin(target.yaw);
+    const fz = Math.cos(target.yaw);
+    const tx = p.x - target.x;
+    const tz = p.z - target.z;
+    const td = Math.hypot(tx, tz);
+    if (td <= 1e-6) return false;
+    return (fx * tx + fz * tz) / td + ANGLE_EPSILON >= COS_WARDEN_HALF_ANGLE;
+  }
+
+  /** 普通攻击命中后 +1 格终结充能；满槽发出 finisherReady 并保持就绪直到下一次出手。 */
+  private addFinisherCharge(): void {
+    const p = this.state.player;
+    if (p.finisherReady) return;
+    p.finisherCharge = Math.min(p.finisherMax, p.finisherCharge + 1);
+    if (p.finisherCharge >= p.finisherMax) {
+      p.finisherReady = true;
+      this.pushEvent({ type: 'finisherReady', charge: p.finisherMax });
+    }
+  }
+
+  /**
+   * 烈焰回旋斩：以玩家为圆心 FINISHER.radius 内全部敌人各受一次
+   * 「玩家伤害 × 风舞倍率 × 2.5 × 暴击倍率」的伤害；盾卫无视正面减伤并被硬直，
+   * 持有炽链时附带灼烧。不触发回响 / 碎冰 / 烙印，也不为终结槽充能。
+   */
+  private castFinisher(): void {
+    const state = this.state;
+    const p = state.player;
+    const u = state.upgrades;
+    if (state.phase !== 'combat') return;
+
+    p.finisherCharge = 0;
+    p.finisherReady = false;
+    const radius = FINISHER.radius;
+    const baseDamage = round2(
+      p.damage *
+        Math.pow(UPGRADE_VALUES.galeDance.damageMultiplierPerStack, u.gale_dance) *
+        FINISHER.damageMultiplier,
+    );
+    const targets: EnemyState[] = [];
+    for (let i = 0; i < state.enemies.length; i++) {
+      const e = state.enemies[i] as EnemyState;
+      if (e.hp <= 0) continue;
+      if (Math.hypot(e.x - p.x, e.z - p.z) <= radius + e.radius + ANGLE_EPSILON) targets.push(e);
+    }
+    targets.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z) || a.id - b.id);
+
+    this.pushEvent({ type: 'finisher', x: p.x, z: p.z, radius, damage: baseDamage, hits: targets.length });
+    this.addEffect('finisher', p.x, p.z, 0.6, radius);
+
+    for (let i = 0; i < targets.length; i++) {
+      if (state.phase !== 'combat') break;
+      const target = targets[i] as EnemyState;
+      if (target.hp <= 0 || !state.enemies.includes(target)) continue;
+      // 重击破盾：对盾卫先施加硬直并无视正面减伤，使其在回旋斩中后被全额命中。
+      if (target.kind === 'warden') this.staggerEnemy(target, FINISHER.wardenStagger);
+      const crit = this.combatRng.chance(p.critChance);
+      const dmg = round2(baseDamage * (crit ? p.critMultiplier : 1));
+      this.applyEnemyDamage(target, dmg, 'attack', crit, false);
+      if (target.hp <= 0 || u.ember_edge <= 0) continue;
+      if (target.burnRemaining <= 0) target.burnTickTimer = UPGRADE_VALUES.emberEdge.tickInterval;
+      target.burnRemaining = FINISHER.burnDuration;
+      target.burnStacks = u.ember_edge;
+    }
   }
 
   /**
@@ -764,12 +855,17 @@ export class RunEngine {
   }
 
   /** 一次普通攻击命中主目标的完整结算：伤害倍率 → 护盾 / 烙印 / 碎冰 → 命中附魔 → 回响。 */
-  private resolvePlayerHit(target: EnemyState, crit: boolean): void {
+  private resolvePlayerHit(target: EnemyState, crit: boolean, opts?: { sweep?: boolean; speedFactor?: number }): void {
     const state = this.state;
     const p = state.player;
     const u = state.upgrades;
 
-    let dmg = p.damage * (crit ? p.critMultiplier : 1) * Math.pow(UPGRADE_VALUES.galeDance.damageMultiplierPerStack, u.gale_dance);
+    const speedFactor = opts?.speedFactor ?? 1;
+    let dmg =
+      p.damage *
+      (crit ? p.critMultiplier : 1) *
+      Math.pow(UPGRADE_VALUES.galeDance.damageMultiplierPerStack, u.gale_dance) *
+      speedFactor;
 
     const brandStacks = u.ember_brand;
     if (brandStacks > 0 && target.burnRemaining > 0 && target.burnStacks > 0) {
@@ -785,20 +881,30 @@ export class RunEngine {
     }
 
     // 灰烬盾卫：正面 ±60° 且未处于硬直时伤害 ×0.25；背面 / 侧面或硬直中全额。
-    if (target.kind === 'warden' && !targetStaggered && target.state !== 'stagger') {
-      const fx = Math.sin(target.yaw);
-      const fz = Math.cos(target.yaw);
-      const tx = p.x - target.x;
-      const tz = p.z - target.z;
-      const td = Math.hypot(tx, tz);
-      if (td > 1e-6) {
-        const dot = (fx * tx + fz * tz) / td;
-        if (dot + ANGLE_EPSILON >= COS_WARDEN_HALF_ANGLE) dmg *= WARDEN_FRONT_MULTIPLIER;
-      }
+    // VR 轨迹挥砍打在盾面上会被弹开（deflect）：不附加附魔、不回响、不充能。
+    let deflected = false;
+    if (this.isWardenFrontal(target)) {
+      dmg *= WARDEN_FRONT_MULTIPLIER;
+      if (opts?.sweep === true) deflected = true;
     }
 
     dmg = round2(dmg);
     this.applyEnemyDamage(target, dmg, 'attack', crit, false);
+    if (deflected) {
+      this.pushEvent({
+        type: 'deflect',
+        targetId: target.id,
+        x: target.x,
+        z: target.z,
+        nx: Math.sin(target.yaw),
+        nz: Math.cos(target.yaw),
+        damage: dmg,
+      });
+      this.addEffect('deflect', target.x, target.z, 0.32, target.radius + 0.55);
+      return;
+    }
+    // 普通攻击（含击杀一击）累积终结充能；被弹开的攻击不计。
+    this.addFinisherCharge();
 
     // 命中附魔与回响只在目标存活时结算（击杀的一击不再附加）。
     if (target.hp <= 0) return;

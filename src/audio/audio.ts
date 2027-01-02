@@ -21,6 +21,9 @@ export const SOUND_NAMES = Object.freeze([
   'defeat',
   'skill',
   'swordQi',
+  'deflect',
+  'finisher',
+  'finisherReady',
   'uiClick',
   'combo',
   'ready',
@@ -713,6 +716,69 @@ function synthCombo(v: VoiceBuilder): void {
   });
 }
 
+/** 弹刀：剑刃砍在盾面上的金属铿锵——高频非谐泛音 + 短促高噪 + 低频闷响。 */
+function synthDeflect(v: VoiceBuilder): void {
+  v.tone({ type: 'triangle', frequency: 1480, endFrequency: 1180, duration: 0.12, gain: 0.12, attack: 0.002 });
+  v.tone({ type: 'sine', frequency: 2217.5, endFrequency: 2093, at: 0.004, duration: 0.22, gain: 0.08, attack: 0.002, hold: 0.02 });
+  v.tone({
+    type: 'square',
+    frequency: 932,
+    endFrequency: 880,
+    at: 0.002,
+    duration: 0.08,
+    gain: 0.035,
+    attack: 0.002,
+    filter: { type: 'bandpass', frequency: 1800, q: 3 },
+  });
+  v.noise({
+    duration: 0.14,
+    gain: 0.12,
+    attack: 0.002,
+    playbackRate: 2.2,
+    filter: { type: 'highpass', frequency: 2600, q: 0.9 },
+  });
+  v.tone({ type: 'sine', frequency: 140, endFrequency: 70, duration: 0.12, gain: 0.1, attack: 0.004 });
+}
+
+/** 烈焰回旋斩：大范围火焰风压——低频轰鸣 + 上扬宽幅噪声 + 明亮金属泛音。 */
+function synthFinisher(v: VoiceBuilder): void {
+  v.noise({
+    duration: 0.6,
+    gain: 0.32,
+    attack: 0.05,
+    hold: 0.08,
+    playbackRate: 1.2,
+    filter: { type: 'bandpass', frequency: 380, endFrequency: 2600, q: 1.0 },
+  });
+  v.noise({
+    at: 0.1,
+    duration: 0.42,
+    gain: 0.16,
+    attack: 0.05,
+    playbackRate: 1.5,
+    filter: { type: 'highpass', frequency: 1400, endFrequency: 5200, q: 0.7 },
+  });
+  v.tone({
+    type: 'sawtooth',
+    frequency: 110,
+    endFrequency: 55,
+    duration: 0.5,
+    gain: 0.18,
+    attack: 0.02,
+    filter: { type: 'lowpass', frequency: 900, endFrequency: 220, q: 1.2 },
+  });
+  v.tone({ type: 'triangle', frequency: 220, endFrequency: 880, at: 0.03, duration: 0.42, gain: 0.14, attack: 0.04, hold: 0.04 });
+  v.tone({ type: 'sine', frequency: 1760, endFrequency: 2637, at: 0.16, duration: 0.35, gain: 0.06, attack: 0.02, hold: 0.05 });
+}
+
+/** 终结技充能满：三连上扬的明亮铃音，提示下一刀放大招。 */
+function synthFinisherReady(v: VoiceBuilder): void {
+  v.tone({ type: 'triangle', frequency: 659.3, duration: 0.14, gain: 0.06, attack: 0.008 });
+  v.tone({ type: 'triangle', frequency: 880, at: 0.07, duration: 0.16, gain: 0.06, attack: 0.008 });
+  v.tone({ type: 'sine', frequency: 1318.5, at: 0.14, duration: 0.28, gain: 0.07, attack: 0.01, hold: 0.05 });
+  v.tone({ type: 'sine', frequency: 1760, at: 0.15, duration: 0.26, gain: 0.04, attack: 0.02 });
+}
+
 /** 技能冷却完毕：一声柔和的余烬铃音，提示可再次出手。 */
 function synthReady(v: VoiceBuilder): void {
   v.tone({ type: 'sine', frequency: 987.8, duration: 0.16, gain: 0.042, attack: 0.01, hold: 0.03 });
@@ -742,6 +808,9 @@ const SOUND_RECIPES: Record<SoundName, (v: VoiceBuilder) => void> = {
   defeat: synthDefeat,
   skill: synthSkill,
   swordQi: synthSwordQi,
+  deflect: synthDeflect,
+  finisher: synthFinisher,
+  finisherReady: synthFinisherReady,
   uiClick: synthUiClick,
   combo: synthCombo,
   ready: synthReady,

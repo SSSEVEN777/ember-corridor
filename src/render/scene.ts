@@ -137,6 +137,8 @@ export class Stage {
   // 武器动画计时
   private swingT = 0;
   private swingDir = 1;
+  /** 挥速加伤带来的刀光增益 0..1（attack.speedFactor 1.0..1.8 映射）。 */
+  private speedGlow = 0;
   private blockAmt = 0;
   private dashT = 0;
   private hurtT = 0;
@@ -399,6 +401,10 @@ export class Stage {
           this.swingT = 1;
           this.swingDir = -this.swingDir;
           this.trailFresh = true;
+          {
+            const factor = ev.speedFactor ?? 1;
+            this.speedGlow = Math.max(this.speedGlow * 0.4, Math.max(0, Math.min(1, (factor - 1) / 0.8)));
+          }
           break;
         case 'hit':
           this.hitT = Math.max(this.hitT, 0.85);
@@ -425,6 +431,17 @@ export class Stage {
           this.swordQiT = 1;
           this.flashT = Math.max(this.flashT, 0.35);
           break;
+        case 'deflect':
+          // 弹刀：瞬间高亮 + 命中停顿感（金属火花由 effects 绘制）
+          this.flashT = Math.max(this.flashT, 0.4);
+          this.hitT = Math.max(this.hitT, 0.7);
+          break;
+        case 'finisher':
+          // 烈焰回旋斩：全屏闪光 + 暴击级刀光高亮
+          this.critT = 1;
+          this.hitT = 1;
+          this.flashT = Math.max(this.flashT, 0.5);
+          break;
         case 'heal':
           this.healT = 1;
           break;
@@ -445,6 +462,7 @@ export class Stage {
     // 计时衰减
     const decay = (v: number, rate: number): number => (v > 0 ? Math.max(0, v - dt * rate) : 0);
     this.swingT = decay(this.swingT, 4.4);
+    this.speedGlow = decay(this.speedGlow, 2.4);
     this.dashT = decay(this.dashT, 3.4);
     this.hurtT = decay(this.hurtT, 3.0);
     this.parryT = decay(this.parryT, 2.6);
@@ -952,6 +970,24 @@ export class Stage {
           this.fx.ring(e.x, e.z, r * (0.35 + 0.85 * p), amber, Math.min(1, fade * 1.4), 0.14);
           this.fx.ring(e.x, e.z, r * (0.2 + 0.6 * p), hot, Math.min(1, fade * 1.2), 0.1);
           break;
+        case 'deflect':
+          // 盾面弹刀：金白色同心环 + 中心闪斑，读作「金属碰撞的火花」
+          hot.copyFrom(PALETTE.warmWhite).scaleInPlace(1.8);
+          amber.copyFrom(PALETTE.amberHot).scaleInPlace(1.5);
+          this.fx.ring(e.x, e.z, r * (0.45 + 0.5 * p), hot, Math.min(1, fade * 2), 0.2);
+          this.fx.ring(e.x, e.z, r * (0.25 + 0.35 * p), amber, Math.min(1, fade * 1.6), 0.16);
+          this.fx.disc(e.x, e.z, r * (0.2 + 0.25 * p), hot, 0.35 * fade, 0.1);
+          break;
+        case 'finisher':
+          // 烈焰回旋斩：暗红火盘扩散 + 双层金白冲击环，覆盖整个半径
+          hot.copyFrom(PALETTE.warmWhite).scaleInPlace(1.7);
+          amber.copyFrom(PALETTE.amberHot).scaleInPlace(1.6);
+          red.copyFrom(PALETTE.darkRed).scaleInPlace(1.4);
+          this.fx.disc(e.x, e.z, r * (0.3 + 0.65 * p), red, 0.4 * fade, 0.07);
+          this.fx.ring(e.x, e.z, r * (0.2 + 0.85 * p), amber, Math.min(1, fade * 1.8), 0.14);
+          this.fx.ring(e.x, e.z, r * (0.1 + 0.6 * p), hot, Math.min(1, fade * 1.5), 0.13);
+          this.fx.ring(e.x, e.z, 0.8 + p * r * 0.5, hot, Math.min(1, fade * 1.2), 0.15);
+          break;
         case 'slam':
           hot.copyFrom(PALETTE.amberHot).scaleInPlace(1.5);
           red.copyFrom(PALETTE.darkRed).scaleInPlace(1.5);
@@ -1009,8 +1045,12 @@ export class Stage {
     // 剑刃亮度（挥砍 / 命中 / 暴击叠亮，命中瞬间向暖白偏移）
     w.bladeMat.emissiveColor.copyFrom(PALETTE.amber);
     w.bladeMat.emissiveColor.scaleInPlace(
-      0.9 + arc * 0.9 + this.swordQiT * 1.5 + this.parryT * 0.3 + impact * 1.2 + this.critT * 1.1,
+      0.9 + arc * 0.9 + this.swordQiT * 1.5 + this.parryT * 0.3 + impact * 1.2 + this.critT * 1.1 + this.speedGlow * 1.2,
     );
+    if (this.speedGlow > 0.02) {
+      this.tmpA.copyFrom(w.bladeMat.emissiveColor);
+      mixRGB(w.bladeMat.emissiveColor, this.tmpA, PALETTE.warmWhite, Math.min(0.45, this.speedGlow * 0.4));
+    }
     if (impact > 0.01) {
       this.tmpA.copyFrom(w.bladeMat.emissiveColor);
       mixRGB(w.bladeMat.emissiveColor, this.tmpA, PALETTE.warmWhite, Math.min(0.72, this.hitT * 0.35 + this.critT * 0.5));
@@ -1086,7 +1126,7 @@ export class Stage {
       this.swordTrailTip.computeWorldMatrix(true);
       trail.update();
       this.swordTrailMat.emissiveColor.copyFrom(PALETTE.amberHot);
-      const heat = 1.45 + this.critT * 1.4 + this.hitT * 0.5 + arc * 0.35;
+      const heat = 1.45 + this.critT * 1.4 + this.hitT * 0.5 + arc * 0.35 + this.speedGlow * 0.9;
       this.swordTrailMat.emissiveColor.scaleInPlace(heat);
       if (this.critT > 0.05) {
         this.tmpA.copyFrom(this.swordTrailMat.emissiveColor);
@@ -1137,6 +1177,7 @@ export class Stage {
     this.fx.begin();
     this.fx.end();
     this.swingT = 0;
+    this.speedGlow = 0;
     this.dashT = 0;
     this.swordQiT = 0;
     this.hurtT = 0;
@@ -1156,6 +1197,7 @@ export class Stage {
     this.releaseAllProjectiles();
     this.floats.clear();
     this.swingT = 0;
+    this.speedGlow = 0;
     this.dashT = 0;
     this.swordQiT = 0;
     this.hurtT = 0;

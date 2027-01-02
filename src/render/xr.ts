@@ -37,6 +37,8 @@ export interface XrFrameInput {
   skillEdge: boolean;
   /** 未按扳机的一次有效右手挥舞：触发一次普通攻击（每帧仅一次） */
   meleeSwingEdge: boolean;
+  /** 本次识别到挥舞时的剑刃窗口平均速度（m/s）；无有效挥舞为 0。用于挥速加伤。 */
+  meleeSwingSpeed: number;
   /** B/Y（button 5，任一控制器）按下边沿 */
   pauseEdge: boolean;
   /** 右摇杆瞬转方向：+1 向右（yaw 增大），-1 向左，0 无 */
@@ -117,6 +119,7 @@ export class XrSession {
     blockHeld: false,
     skillEdge: false,
     meleeSwingEdge: false,
+    meleeSwingSpeed: 0,
     pauseEdge: false,
     snapDir: 0,
     moveX: 0,
@@ -416,6 +419,7 @@ export class XrSession {
     f.blockHeld = false;
     f.skillEdge = false;
     f.meleeSwingEdge = false;
+    f.meleeSwingSpeed = 0;
     f.pauseEdge = false;
     f.snapDir = 0;
     f.moveX = 0;
@@ -457,6 +461,7 @@ export class XrSession {
         const pos = grip.position;
         const swing = this.swing.push(performance.now() / 1000, pos.x, pos.y, pos.z);
         f.meleeSwingEdge = swing.melee;
+        f.meleeSwingSpeed = swing.melee ? swing.speed : 0;
       } else {
         this.swing.reset();
       }

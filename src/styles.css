@@ -300,6 +300,38 @@ body.xr-active #game-canvas {
   color: rgba(255, 196, 112, 0.92);
 }
 
+/* 终结技充能条：蓄满后持续呼吸发光，提示下一刀释放烈焰回旋斩 */
+.finisher-bar {
+  border-color: rgba(255, 96, 64, 0.5);
+}
+
+.finisher-fill {
+  background: linear-gradient(90deg, #7a1f1f 0%, #ff6a3d 45%, #ffd27a 85%, #fff3d6 100%);
+  box-shadow: 0 0 12px rgba(255, 106, 61, 0.55);
+}
+
+.finisher-row .hud-label {
+  color: rgba(255, 140, 100, 0.95);
+}
+
+.finisher-row .hud-value {
+  color: #ffd9a8;
+}
+
+.finisher-bar.is-full {
+  border-color: rgba(255, 210, 122, 0.9);
+  box-shadow: 0 0 14px rgba(255, 106, 61, 0.55);
+}
+
+.finisher-bar.is-full .finisher-fill {
+  animation: finisherGlow 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes finisherGlow {
+  from { filter: brightness(1); box-shadow: 0 0 10px rgba(255, 106, 61, 0.5); }
+  to { filter: brightness(1.35); box-shadow: 0 0 20px rgba(255, 210, 122, 0.9); }
+}
+
 .room-label {
   font-family: var(--font-serif);
   font-size: clamp(16px, 1.7vw, 21px);
@@ -675,7 +707,8 @@ body.xr-active #game-canvas {
 @media (prefers-reduced-motion: reduce) {
   .low-hp-vignette.is-active,
   .kill-banner,
-  .bar.is-ready-pulse {
+  .bar.is-ready-pulse,
+  .finisher-bar.is-full .finisher-fill {
     animation: none;
   }
 }

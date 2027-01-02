@@ -44,6 +44,8 @@ export class Hud {
   private readonly dashText: HTMLSpanElement;
   private readonly qiFill: HTMLDivElement;
   private readonly qiText: HTMLSpanElement;
+  private readonly finisherFill: HTMLDivElement;
+  private readonly finisherText: HTMLSpanElement;
   private readonly roomLabel: HTMLDivElement;
   private readonly enemyCount: HTMLSpanElement;
   private readonly scoreValue: HTMLSpanElement;
@@ -62,6 +64,7 @@ export class Hud {
   private readonly killBanner: HTMLDivElement;
   private readonly dashBar: HTMLDivElement;
   private readonly qiBar: HTMLDivElement;
+  private readonly finisherBar: HTMLDivElement;
   private readonly perfPanel: HTMLElement;
   private readonly perfFps: HTMLSpanElement;
   private readonly perfFrame: HTMLSpanElement;
@@ -81,6 +84,7 @@ export class Hud {
   private bannerT = 0;
   private qiPulseT = 0;
   private dashPulseT = 0;
+  private finisherPulseT = 0;
   private lastComboCount = -1;
   private lowHpActive = false;
   private toastTimer = 0;
@@ -95,6 +99,8 @@ export class Hud {
     this.dashText = q<HTMLSpanElement>('dash-text');
     this.qiFill = q<HTMLDivElement>('qi-fill');
     this.qiText = q<HTMLSpanElement>('qi-text');
+    this.finisherFill = q<HTMLDivElement>('finisher-fill');
+    this.finisherText = q<HTMLSpanElement>('finisher-text');
     this.roomLabel = q<HTMLDivElement>('room-label');
     this.enemyCount = q<HTMLSpanElement>('enemy-count');
     this.scoreValue = q<HTMLSpanElement>('score-value');
@@ -113,6 +119,7 @@ export class Hud {
     this.killBanner = q<HTMLDivElement>('kill-banner');
     this.dashBar = this.dashFill.parentElement as HTMLDivElement;
     this.qiBar = this.qiFill.parentElement as HTMLDivElement;
+    this.finisherBar = this.finisherFill.parentElement as HTMLDivElement;
     this.perfPanel = q<HTMLElement>('perf-panel');
     this.perfFps = q<HTMLSpanElement>('perf-fps');
     this.perfFrame = q<HTMLSpanElement>('perf-frame');
@@ -174,6 +181,10 @@ export class Hud {
       this.dashPulseT = Math.max(0, this.dashPulseT - dt);
       if (this.dashPulseT === 0) this.dashBar.classList.remove('is-ready-pulse');
     }
+    if (this.finisherPulseT > 0) {
+      this.finisherPulseT = Math.max(0, this.finisherPulseT - dt);
+      if (this.finisherPulseT === 0) this.finisherBar.classList.remove('is-ready-pulse');
+    }
   }
 
   /** 连击徽标：少于 2 连隐而不显，其余按档位展示剩余时间条。 */
@@ -194,7 +205,7 @@ export class Hud {
   }
 
   /** 多杀 / 升档播报，短暂显示后自动隐去。 */
-  showKillBanner(text: string): void {
+  showKillBanner(text: string, ms = 1050): void {
     if (!text) return;
     this.killBanner.textContent = text;
     this.killBanner.hidden = false;
@@ -202,7 +213,7 @@ export class Hud {
     this.killBanner.style.animation = 'none';
     void this.killBanner.offsetWidth;
     this.killBanner.style.animation = '';
-    this.bannerT = 1.05;
+    this.bannerT = clamp(ms / 1000, 0.3, 4);
   }
 
   /** 受击方向弧：angle 为相对玩家朝向的弧度（0 正前，正右，负左）。 */
@@ -222,17 +233,22 @@ export class Hud {
   }
 
   /** 技能冷却归零时的一次光晕脉冲。 */
-  pingReady(kind: 'qi' | 'dash'): void {
+  pingReady(kind: 'qi' | 'dash' | 'finisher'): void {
     if (kind === 'qi') {
       this.qiBar.classList.remove('is-ready-pulse');
       void this.qiBar.offsetWidth;
       this.qiBar.classList.add('is-ready-pulse');
       this.qiPulseT = 0.6;
-    } else {
+    } else if (kind === 'dash') {
       this.dashBar.classList.remove('is-ready-pulse');
       void this.dashBar.offsetWidth;
       this.dashBar.classList.add('is-ready-pulse');
       this.dashPulseT = 0.6;
+    } else {
+      this.finisherBar.classList.remove('is-ready-pulse');
+      void this.finisherBar.offsetWidth;
+      this.finisherBar.classList.add('is-ready-pulse');
+      this.finisherPulseT = 0.9;
     }
   }
 
@@ -242,6 +258,9 @@ export class Hud {
     this.hpFill.style.width = toPercent(p.hp / p.maxHp);
     this.dashFill.style.width = toPercent(1 - p.skillCooldown / p.skillCooldownMax);
     this.qiFill.style.width = toPercent(1 - p.swordQiCooldown / p.swordQiCooldownMax);
+    const finisherRatio = p.finisherMax > 0 ? p.finisherCharge / p.finisherMax : 0;
+    this.finisherFill.style.width = toPercent(finisherRatio);
+    this.finisherBar.classList.toggle('is-full', p.finisherReady);
 
     const showBoss = state.phase === 'combat' && boss !== null;
     if (showBoss !== this.lastBossVisible) {
@@ -262,6 +281,7 @@ export class Hud {
       this.hpText.textContent = `${Math.ceil(Math.max(0, p.hp))} / ${Math.round(p.maxHp)}`;
       this.dashText.textContent = p.skillCooldown <= 0.0001 ? '就绪' : `${p.skillCooldown.toFixed(1)}s`;
       this.qiText.textContent = p.swordQiCooldown <= 0.0001 ? '就绪' : `${p.swordQiCooldown.toFixed(1)}s`;
+      this.finisherText.textContent = p.finisherReady ? '就绪！' : `${p.finisherCharge} / ${p.finisherMax}`;
       this.roomLabel.textContent = `第 ${state.roomIndex + 1} / ${state.totalRooms} 层 · ${state.room.name}`;
       if (state.phase === 'combat') {
         const remaining = state.enemies.length;
@@ -298,8 +318,11 @@ export class Hud {
     this.killBanner.hidden = true;
     this.qiPulseT = 0;
     this.dashPulseT = 0;
+    this.finisherPulseT = 0;
     this.qiBar.classList.remove('is-ready-pulse');
     this.dashBar.classList.remove('is-ready-pulse');
+    this.finisherBar.classList.remove('is-ready-pulse');
+    this.finisherBar.classList.remove('is-full');
     this.setLowHp(false);
     this.syncCombo({ count: 0, tier: 0, label: '', remaining: 0, maxCombo: 0 });
     this.lastTextAt = -1;

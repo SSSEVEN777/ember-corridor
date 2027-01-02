@@ -3071,7 +3071,7 @@ describe('Boss：熔炉典狱长', () => {
     expect(windups).toEqual(['slam', 'fan', 'slam', 'ring', 'slam', 'fan', 'slam']);
   });
 
-  it('真实攻击击杀 Boss：19 次主击（14×19=266）→ victory，统计 kills/embers/roomsCleared/damageDealt 正确', () => {
+  it('真实攻击击杀 Boss：12 次普攻击满终结槽 → 烈焰回旋斩 35 → 5 次普攻收尾 → victory，统计正确', () => {
     const engine = bossEngine([], { combatRng: NO_CRIT });
     engine.debugSetInvincible(true);
     const boss = placeBoss(engine, 0, 4.8, 0, 999);
@@ -3090,10 +3090,17 @@ describe('Boss：熔炉典狱长', () => {
     expect(s.rewardOptions).toEqual([]);
     expect(s.projectiles).toEqual([]);
     const attackHits = ofType(all, 'hit').filter((h) => h.source === 'attack');
-    expect(attackHits.length).toBe(19);
-    expect(attackHits.every((h) => h.damage === 14 && h.crit === false)).toBe(true);
-    expect(attackHits[18]?.killed).toBe(true);
-    expect(attackHits[17]?.killed).toBe(false);
+    // 前 10 次普通命中（半血进阶段 2）→ 再 2 次普攻充能满 → 下一刀自动触发终结技（14×2.5=35）→ 5 次普攻收尾
+    expect(attackHits.length).toBe(18);
+    expect(attackHits.filter((h) => h.damage === 14).length).toBe(17);
+    expect(attackHits[12]?.damage).toBe(35);
+    expect(attackHits.every((h) => h.crit === false)).toBe(true);
+    expect(attackHits[17]?.killed).toBe(true);
+    expect(attackHits[16]?.killed).toBe(false);
+    const finishers = ofType(all, 'finisher');
+    expect(finishers.length).toBe(1);
+    expect(finishers[0]).toMatchObject({ damage: 35, hits: 1, radius: 3.2 });
+    expect(ofType(all, 'finisherReady').length).toBe(1);
     const deaths = ofType(all, 'enemyDeath');
     expect(deaths.length).toBe(1);
     expect(deaths[0]).toMatchObject({ targetId: boss.id, enemyKind: 'boss', embers: 100, source: 'attack' });
@@ -3104,7 +3111,7 @@ describe('Boss：熔炉典狱长', () => {
     expect(s.stats.kills).toBe(1);
     expect(s.stats.embers).toBe(100);
     expect(s.stats.roomsCleared).toBe(7);
-    expect(s.stats.damageDealt).toBe(266);
+    expect(s.stats.damageDealt).toBe(273);
     expect(s.player.hp).toBe(100);
     // victory 后：update 清空事件并不再战斗，chooseUpgrade 无效
     engine.update(0.05, inp({ attack: true, moveX: 1, skill: true, block: true }));

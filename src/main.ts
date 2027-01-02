@@ -103,6 +103,9 @@ const EVENT_SOUNDS: Partial<Record<GameEvent['type'], SoundName>> = {
   roomClear: 'roomClear',
   skill: 'skill',
   swordQi: 'swordQi',
+  deflect: 'deflect',
+  finisher: 'finisher',
+  finisherReady: 'finisherReady',
   rewardChosen: 'reward',
   victory: 'victory',
   defeat: 'defeat',
@@ -213,9 +216,10 @@ function boot(): void {
   let swordQiQueued = false;
   /** XR 挥舞边沿后延迟结算，让整段剑刃轨迹扫过敌人后再判定命中。 */
   const bladeRecorder = new BladeContactRecorder();
-  const pendingVrSwings: { startedAt: number }[] = [];
+  const pendingVrSwings: { startedAt: number; speed: number }[] = [];
   let vrMeleeAttack = false;
   let vrMeleeSweep: readonly BladeContact[] = [];
+  let vrMeleeSpeed = 0;
   let pointerLocked = false;
   let lockAcquired = false;
   let intentionalUnlock = false;
@@ -240,6 +244,7 @@ function boot(): void {
   let bannerUntil = 0;
   let qiWasCooling = false;
   let dashWasCooling = false;
+  let finisherWasReady = false;
   let heartbeatAt = 0;
 
   function xrLog(...args: unknown[]): void {
@@ -424,6 +429,7 @@ function boot(): void {
     pendingVrSwings.length = 0;
     vrMeleeAttack = false;
     vrMeleeSweep = [];
+    vrMeleeSpeed = 0;
   }
 
   function attemptPointerLock(): void {
@@ -501,6 +507,7 @@ function boot(): void {
     bannerUntil = 0;
     qiWasCooling = false;
     dashWasCooling = false;
+    finisherWasReady = false;
     heartbeatAt = 0;
     hud.resetTransient();
     hud.clearBoss();
@@ -620,7 +627,11 @@ function boot(): void {
     let swordQiPulse = false;
     let comboPulse = false;
     let killPulse = false;
+    let deflectPulse = false;
+    let finisherPulse = false;
+    let finisherReadyPulse = false;
     let banner = '';
+    let bannerMs = 1050;
     let dirAngle: number | null = null;
     const nowSec = performance.now() / 1000;
 
@@ -673,8 +684,42 @@ function boot(): void {
         if (snd) playSfx(snd);
         continue;
       }
+      if (ev.type === 'deflect') {
+        playSfx('deflect');
+        if (flash === null || flash === 'block') flash = 'block';
+        deflectPulse = true;
+        if (!banner) {
+          banner = '弹刀！绕后或攒满终结技破盾';
+          bannerMs = 1500;
+        }
+        continue;
+      }
+      if (ev.type === 'finisher') {
+        finisherPulse = true;
+        flash = 'parry';
+        if (!xr.isInXr) feedback.triggerHitstop(70);
+        if (!banner) {
+          banner = ev.hits > 0 ? `烈焰回旋斩 · 命中 ${ev.hits}` : '烈焰回旋斩';
+          bannerMs = 1400;
+        }
+      } else if (ev.type === 'finisherReady') {
+        finisherReadyPulse = true;
+        if (!banner) {
+          banner = '终结技就绪 · 下次挥砍释放烈焰回旋斩';
+          bannerMs = 1500;
+        }
+      } else if (ev.type === 'attack' && ev.speedFactor !== undefined && ev.speedFactor >= 1.25) {
+        if (!banner) {
+          banner = `疾斩 ×${ev.speedFactor.toFixed(2)}`;
+          bannerMs = 950;
+        }
+      }
       if (ev.type === 'swordQi') swordQiPulse = true;
-      if (snd) playSfx(snd);
+      if (snd) {
+        const attackIntensity =
+          ev.type === 'attack' && ev.speedFactor !== undefined ? clamp(0.45 + (ev.speedFactor - 1) * 0.65, 0, 1) : undefined;
+        playSfx(snd, attackIntensity);
+      }
     }
 
     stage.consumeEvents(events);
@@ -683,13 +728,16 @@ function boot(): void {
     hud.showDamageDirection(dirAngle);
     if (banner) {
       bannerText = banner;
-      bannerUntil = nowSec + 1.05;
-      hud.showKillBanner(banner);
+      bannerUntil = nowSec + bannerMs / 1000;
+      hud.showKillBanner(banner, bannerMs);
     }
 
     if (xr.isInXr && prefs.haptics) {
       if (parryPulse) xr.pulse('both', 0.6, 80);
       else if (hurtPulse) xr.pulse('both', 0.5, 70);
+      else if (deflectPulse) xr.pulse('right', 0.6, 50);
+      else if (finisherPulse) xr.pulse('both', 0.6, 80);
+      else if (finisherReadyPulse) xr.pulse('right', 0.45, 45);
       else if (blockPulse) xr.pulse('left', 0.35, 50);
       else if (swordQiPulse) xr.pulse('right', 0.55, 80);
       else if (critPulse) xr.pulse('right', 0.78, 75);
@@ -1049,6 +1097,7 @@ function boot(): void {
       boss: boss ? { name: boss.name || ENEMY_NAMES[boss.kind], hp: boss.hp, maxHp: boss.maxHp } : null,
       score: st.stats.embers,
       swordQiCooldown: st.player.swordQiCooldown,
+      finisher: { charge: st.player.finisherCharge, max: st.player.finisherMax, ready: st.player.finisherReady },
       combo: feedback.snapshot(performance.now() / 1000),
       killBanner: bannerText,
       cards,
@@ -1190,7 +1239,13 @@ function boot(): void {
 
   /* ---------- 17. 输入采集 ---------- */
 
-  function gatherInput(dt: number, xf: XrFrameInput | null, melee: boolean, bladeSamples: readonly BladeContact[]): InputState {
+  function gatherInput(
+    dt: number,
+    xf: XrFrameInput | null,
+    melee: boolean,
+    bladeSamples: readonly BladeContact[],
+    bladeSpeed: number,
+  ): InputState {
     let mx = 0;
     let mz = 0;
     if (!xr.isInXr) {
@@ -1228,6 +1283,7 @@ function boot(): void {
     if (melee && xr.isInXr) {
       // VR 普攻只认真实剑刃扫掠轨迹；即使取不到样本也传空轨迹（挥空），不回退到自动索敌。
       input.meleeSweep = bladeSamples;
+      input.meleeSpeed = bladeSpeed;
     }
     if (attack && xr.isInXr && xr.getAimRay(aimOrigin, aimDir)) {
       // 右手控制器前向在 XZ 平面投影；几乎垂直时为 0 → 不设置，让核心使用玩家朝向
@@ -1284,26 +1340,28 @@ function boot(): void {
         const nowSec = performance.now() / 1000;
         vrMeleeAttack = false;
         vrMeleeSweep = [];
+        vrMeleeSpeed = 0;
         if (xr.isInXr && xf !== null) {
           const contact = stage.getSwordBladeContact();
           bladeRecorder.push(nowSec, contact ? { t: nowSec, ...contact } : null);
           if (xf.meleeSwingEdge) {
             // 无冷却连挥时最多缓存 2 次待结算挥砍，快速二连挥不会被前一刀窗口吞掉。
             if (pendingVrSwings.length >= 2) pendingVrSwings.shift();
-            pendingVrSwings.push({ startedAt: nowSec });
+            pendingVrSwings.push({ startedAt: nowSec, speed: xf.meleeSwingSpeed });
           }
           while (pendingVrSwings.length > 0) {
             const head = pendingVrSwings[0];
             if (!head || nowSec - head.startedAt < VR_MELEE_SETTLE_DELAY) break;
             pendingVrSwings.shift();
             vrMeleeSweep = vrMeleeSweep.concat(bladeRecorder.since(head.startedAt - VR_BLADE_PRE_WINDOW));
+            vrMeleeSpeed = Math.max(vrMeleeSpeed, head.speed);
             vrMeleeAttack = true;
           }
         } else {
           bladeRecorder.reset();
           pendingVrSwings.length = 0;
         }
-        const input = gatherInput(dt, xf, vrMeleeAttack, vrMeleeSweep);
+        const input = gatherInput(dt, xf, vrMeleeAttack, vrMeleeSweep, vrMeleeSpeed);
         // 命中顿帧只放慢核心战斗判定；视觉与相机仍按真实 dt 推进（VR 中关闭顿帧以保舒适）
         game.update(xr.isInXr ? dt : dt * feedback.timeScale(), input);
         // 立刻消费本帧事件（此时 state.events 尚未被清空）
@@ -1349,6 +1407,8 @@ function boot(): void {
         const dashCooling = p.skillCooldown > 0.001;
         if (dashWasCooling && !dashCooling) hud.pingReady('dash');
         dashWasCooling = dashCooling;
+        if (p.finisherReady && !finisherWasReady) hud.pingReady('finisher');
+        finisherWasReady = p.finisherReady;
         const low = p.hp > 0 && p.hp / p.maxHp < 0.3;
         hud.setLowHp(low);
         if (low && visualTime - heartbeatAt >= 1.2) {
@@ -1358,6 +1418,7 @@ function boot(): void {
       } else {
         qiWasCooling = false;
         dashWasCooling = false;
+        finisherWasReady = false;
         hud.setLowHp(false);
       }
     } else {

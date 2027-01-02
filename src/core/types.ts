@@ -190,6 +190,11 @@ export interface InputState {
    * 不提供时沿用桌面端自动索敌与冷却。
    */
   meleeSweep?: readonly BladeContact[];
+  /**
+   * 可选：VR 本次挥砍的剑刃速度（m/s），只与 meleeSweep 搭配生效，用于挥速加伤；
+   * 缺省或非有限值按基础倍率 1.0 处理。桌面自动索敌攻击不使用该字段。
+   */
+  meleeSpeed?: number;
 }
 
 /** 一次剑刃采样的两个端点（战斗世界 x/z，米）；顺序为剑根到剑尖。 */
@@ -225,6 +230,8 @@ export type EffectKind =
   | 'freeze'
   | 'slam'
   | 'phase'
+  | 'deflect'
+  | 'finisher'
   | 'death'
   | 'heal';
 
@@ -298,6 +305,12 @@ export interface PlayerState {
   critChance: number;
   critMultiplier: number;
   moveSpeed: number;
+  /** 终结技充能层数 0..finisherMax（普通攻击命中敌人累积）。 */
+  finisherCharge: number;
+  /** 终结技满槽所需充能。 */
+  finisherMax: number;
+  /** 满槽后为 true；下一次普通攻击 / VR 挥砍会释放烈焰回旋斩并清空充能。 */
+  finisherReady: boolean;
 }
 
 export interface EnemyState {
@@ -404,6 +417,8 @@ export interface AttackEvent {
   aimedZ: number;
   /** 命中的主目标 id；未命中为 null（仍会进入冷却并发出 attack 事件）。 */
   targetId: number | null;
+  /** 仅 VR 轨迹挥砍携带：本次挥速加伤倍率 1.0..1.8（可用于「疾斩」播报与力度反馈）。 */
+  speedFactor?: number;
 }
 
 export interface HitEvent {
@@ -549,6 +564,38 @@ export interface SwordQiEvent {
   halfAngleDeg: number;
 }
 
+/** VR 挥砍被盾卫正面盾牌弹开：伤害按正面减伤结算，但不附加附魔、不回响、不充能。 */
+export interface DeflectEvent {
+  type: 'deflect';
+  targetId: number;
+  /** 盾卫位置（火花/弹开特效落点）。 */
+  x: number;
+  z: number;
+  /** 盾面法线（盾卫正面朝向，单位向量）。 */
+  nx: number;
+  nz: number;
+  /** 被弹开的一击结算伤害（已含正面减伤）。 */
+  damage: number;
+}
+
+export interface FinisherReadyEvent {
+  type: 'finisherReady';
+  /** 满槽所需充能。 */
+  charge: number;
+}
+
+/** 烈焰回旋斩：满槽后由下一次普通攻击/挥砍触发，命中半径内全部敌人。 */
+export interface FinisherEvent {
+  type: 'finisher';
+  x: number;
+  z: number;
+  radius: number;
+  /** 基础单目标伤害（不含暴击）。 */
+  damage: number;
+  /** 半径内被命中的敌人数量。 */
+  hits: number;
+}
+
 export interface BossPhaseEvent {
   type: 'bossPhase';
   phase: 2;
@@ -615,6 +662,9 @@ export type GameEvent =
   | EnemyWindupEvent
   | SkillEvent
   | SwordQiEvent
+  | DeflectEvent
+  | FinisherReadyEvent
+  | FinisherEvent
   | BossPhaseEvent
   | RoomClearEvent
   | RewardChosenEvent
