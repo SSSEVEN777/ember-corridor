@@ -7,8 +7,83 @@
     <meta name="description" content="余烬回廊 EMBER CORRIDOR —— 第一人称熔炉地牢动作 Roguelite，支持桌面与 WebXR。" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2314161A'/%3E%3Cpath d='M32 8 C40 22 50 30 44 44 C40 52 24 52 20 44 C16 36 22 30 24 22 C28 28 30 20 32 8 Z' fill='%23FFB347'/%3E%3Cpath d='M32 30 C36 38 40 42 36 48 C33 52 27 50 26 46 C26 40 30 36 32 30 Z' fill='%237A1E1E'/%3E%3C/svg%3E" />
     <title>余烬回廊 · EMBER CORRIDOR</title>
+    <style>
+      /* 内联加载页样式：外部 CSS/JS 下载完成前立即可见，避免 VR 端长时间黑屏 */
+      html, body { margin: 0; background: #120b08; }
+      #boot-loader {
+        position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center;
+        background: radial-gradient(circle at 50% 40%, #2b1810 0%, #140c09 55%, #080606 100%);
+        color: #f6e7d4; font-family: "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+        transition: opacity 0.32s ease; opacity: 1; pointer-events: auto;
+      }
+      #boot-loader.is-done { opacity: 0; pointer-events: none; }
+      .boot-card { width: min(440px, 86vw); text-align: center; }
+      .boot-flame {
+        width: 54px; height: 54px; margin: 0 auto 18px; border-radius: 50%;
+        background: radial-gradient(circle at 50% 65%, #ffd27a 0%, #ff8c2b 45%, rgba(255,90,20,0.1) 72%, transparent 75%);
+        box-shadow: 0 0 38px rgba(255, 140, 43, 0.65); animation: bootPulse 1.4s ease-in-out infinite;
+      }
+      .boot-title { margin: 0; font-size: 34px; letter-spacing: 6px; color: #ffbe6b; }
+      .boot-sub { margin: 6px 0 26px; font-size: 12px; letter-spacing: 3px; color: #a88f77; }
+      .boot-bar { height: 8px; border-radius: 999px; background: rgba(255, 190, 107, 0.14); overflow: hidden; }
+      .boot-bar-fill {
+        height: 100%; width: 0; border-radius: 999px;
+        background: linear-gradient(90deg, #b84a1b, #ffb347); transition: width 0.4s ease;
+        animation: bootGrow 16s cubic-bezier(0.12, 0.65, 0.25, 1) forwards;
+      }
+      #boot-status { margin: 16px 0 0; font-size: 15px; color: #e6d2b8; min-height: 22px; }
+      #boot-tip { margin: 10px 0 0; font-size: 12px; color: #a38c74; line-height: 1.6; }
+      #boot-retry {
+        display: none; margin: 18px auto 0; padding: 12px 28px; border: none; border-radius: 10px;
+        background: #ff9f3d; color: #1a0f08; font-size: 16px; font-weight: 700;
+      }
+      @keyframes bootPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+      @keyframes bootGrow { 0% { width: 4%; } 30% { width: 42%; } 70% { width: 76%; } 100% { width: 92%; } }
+    </style>
   </head>
   <body>
+    <div id="boot-loader" role="status" aria-live="polite">
+      <div class="boot-card">
+        <div class="boot-flame" aria-hidden="true"></div>
+        <h1 class="boot-title">余烬回廊</h1>
+        <p class="boot-sub">EMBER CORRIDOR</p>
+        <div class="boot-bar"><div id="boot-bar-fill" class="boot-bar-fill"></div></div>
+        <p id="boot-status">正在下载游戏资源…</p>
+        <p id="boot-tip">首次加载需要下载 3D 引擎，请稍候片刻</p>
+        <button type="button" id="boot-retry">重新加载</button>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var statusEl = document.getElementById('boot-status');
+        var tipEl = document.getElementById('boot-tip');
+        var retryBtn = document.getElementById('boot-retry');
+        var t0 = Date.now();
+        var timer = setInterval(function () {
+          var s = (Date.now() - t0) / 1000;
+          if (s > 25) {
+            if (statusEl) statusEl.textContent = '网络较慢，加载仍未完成';
+            if (tipEl) tipEl.textContent = '请检查当前网络是否能正常访问 GitHub Pages，或点击「重新加载」重试';
+            if (retryBtn) retryBtn.style.display = 'block';
+          } else if (s > 10) {
+            if (statusEl) statusEl.textContent = '网络较慢，仍在下载与初始化…';
+            if (tipEl) tipEl.textContent = '请勿关闭页面，下载完成后会自动进入标题画面';
+          } else if (s > 3.5) {
+            if (statusEl) statusEl.textContent = '正在初始化 3D 引擎与熔炉场景…';
+          }
+        }, 500);
+        window.__clearBootTimer = function () { clearInterval(timer); };
+        if (retryBtn) retryBtn.addEventListener('click', function () { location.reload(); });
+        window.addEventListener('error', function (ev) {
+          var t = ev && ev.target;
+          if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) {
+            if (statusEl) statusEl.textContent = '游戏资源下载失败';
+            if (tipEl) tipEl.textContent = '可能是网络连接不稳定导致脚本未加载，请点击下方按钮重试';
+            if (retryBtn) retryBtn.style.display = 'block';
+          }
+        }, true);
+      })();
+    </script>
     <div id="app" data-testid="app">
       <canvas id="game-canvas" data-testid="game-canvas" aria-label="余烬回廊 3D 游戏画面"></canvas>
 

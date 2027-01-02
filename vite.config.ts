@@ -13,6 +13,13 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
+    // 合并所有动态分包为单个 JS：跨网访问 GitHub Pages 时避免上百次小请求导致 VR 端长时间黑屏
+    chunkSizeWarningLimit: 3000,
+    rolldownOptions: {
+      output: {
+        codeSplitting: false,
+      },
+    },
   },
   test: {
     environment: 'node',

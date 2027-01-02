@@ -114,7 +114,20 @@ const EVENT_SOUNDS: Partial<Record<GameEvent['type'], SoundName>> = {
 /* 启动                                                                */
 /* ------------------------------------------------------------------ */
 
+function hideBootLoader(): void {
+  const el = document.getElementById('boot-loader');
+  const w = window as unknown as { __clearBootTimer?: () => void };
+  if (typeof w.__clearBootTimer === 'function') w.__clearBootTimer();
+  if (el) {
+    const bar = document.getElementById('boot-bar-fill');
+    if (bar) bar.style.width = '100%';
+    el.classList.add('is-done');
+    window.setTimeout(() => el.remove(), 360);
+  }
+}
+
 function showFatalError(root: HTMLElement, title: string, detail: string): void {
+  hideBootLoader();
   root.replaceChildren();
   const wrap = document.createElement('div');
   wrap.className = 'fatal-screen';
@@ -1513,6 +1526,7 @@ function boot(): void {
   // 唯一主循环交给 engine：桌面由 engine 内部的 window.requestAnimationFrame 驱动；
   // 进入 XR 后 Babylon 会改用 XRSession.requestAnimationFrame 并继续调用同一个 frame 回调。
   engine.runRenderLoop(frame);
+  hideBootLoader();
   xrLog('boot ok, engine.runRenderLoop(frame) started');
 }
 
