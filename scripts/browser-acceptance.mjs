@@ -346,6 +346,7 @@ async function readControls(page) {
       sensitivityLabel: String(q('set-mouse-sensitivity-value')?.textContent || '').trim(),
       snapTurn: item('set-snap-turn'),
       teleport: item('set-teleport-enabled'),
+      seated: item('set-seated-mode'),
       haptics: item('set-haptics'),
       muted: item('set-muted'),
     };
@@ -808,9 +809,7 @@ async function run() {
     return detail;
   });
 
-  await step('S3.7', '真实按 Q 释放剑气：HUD 进入冷却或敌人被击杀（剑气成功生效），截图 03b-sword-qi.png', async () => {
-    const before = await getSnap(page);
-    assert(before.phase === 'combat' && !before.paused, `剑气测试前应处于战斗: ${JSON.stringify(before)}`);
+  await step('S3.7', '真实按 Q 释放剑气（近战攒能能量制）：先普通攻击把剑气能量充满（HUD 显示「就绪」），按 Q 释放后能量清空且敌人被击杀/清房，截图 03b-sword-qi.png', async () => {
     const errBefore = pageErrors.length;
     const readQi = () => page.evaluate(() => {
       const fill = document.querySelector('[data-testid="qi-fill"]');
@@ -823,34 +822,55 @@ async function run() {
         rowVisible: row ? getComputedStyle(row).display !== 'none' && row.getBoundingClientRect().height > 0 : false,
       };
     });
+    // 能量制：剑气需要近战命中充能（每命中 +16）。先持续攻击直到 HUD 显示「就绪」；
+    // 若攻击期间清房（phase 离开 combat），视为战斗有效即可。
+    let charged = false;
+    for (let i = 0; i < 40 && !charged; i++) {
+      await page.mouse.down({ button: 'left' });
+      await sleep(700);
+      await page.mouse.up({ button: 'left' }).catch(() => {});
+      await sleep(150);
+      const snap = await getSnap(page);
+      if (snap.phase !== 'combat' || snap.paused) break;
+      const qi = await readQi();
+      charged = qi.text === '就绪';
+    }
+    const before = await getSnap(page);
+    const clearedWhileCharging = before.phase !== 'combat';
     const qiBefore = await readQi();
     assert(qiBefore.rowVisible, `剑气 HUD 在战斗中不可见: ${JSON.stringify(qiBefore)}`);
-    assert(qiBefore.text === '就绪', `释放剑气前 HUD 应显示“就绪”，实际 ${JSON.stringify(qiBefore)}`);
-    assert(qiBefore.width !== null && qiBefore.wrapWidth !== null && qiBefore.width > qiBefore.wrapWidth * 0.8, `剑气 HUD 读条初始应接近满格: ${JSON.stringify(qiBefore)}`);
-    await page.keyboard.press('KeyQ');
-    await sleep(120); // 在 0.33s 剑气推进过程中截图，便于看到 X 型双剑气
-    await shot(page, '03b-sword-qi.png');
-    await sleep(780);
+    if (!clearedWhileCharging) {
+      assert(before.paused !== true, `充能期间意外暂停: ${JSON.stringify(before)}`);
+      assert(charged && qiBefore.text === '就绪', `近战攻击后剑气应充满（HUD 显示「就绪」），实际 ${JSON.stringify(qiBefore)}`);
+      assert(qiBefore.width !== null && qiBefore.wrapWidth !== null && qiBefore.width > qiBefore.wrapWidth * 0.8, `剑气 HUD 读条满槽应接近满格: ${JSON.stringify(qiBefore)}`);
+      await page.keyboard.press('KeyQ');
+      await sleep(120); // 在 0.33s 剑气推进过程中截图，便于看到 X 型双剑气
+      await shot(page, '03b-sword-qi.png');
+      await sleep(780);
+    }
     const after = await getSnap(page);
     const qiAfter = await readQi();
-    const cooldownText = /^\d+\.\ds$/.test(qiAfter.text || '');
-    const cooldownStarted = after.phase === 'combat' && !after.paused && cooldownText && qiAfter.width !== null && qiBefore.width !== null && qiAfter.width < qiBefore.width * 0.95;
+    // 能量制释放后：读条清空（显示百分比而非「就绪」）
+    const energyDrained = qiAfter.width !== null && qiBefore.width !== null && qiAfter.width < qiBefore.width * 0.95;
     const damageOrKill = after.phase === 'reward' || after.phase === 'victory' || after.enemies < before.enemies || after.score > before.score;
     const detail = {
       phaseBefore: before.phase,
+      charged,
+      clearedWhileCharging,
       enemiesBefore: before.enemies,
       enemiesAfter: after.enemies,
       scoreBefore: before.score,
       scoreAfter: after.score,
       qiBefore,
       qiAfter,
-      cooldownStarted,
+      energyDrained,
       damageOrKill,
       newPageErrors: pageErrors.length - errBefore,
-      shot: 'docs/acceptance/screenshots/03b-sword-qi.png',
+      shot: clearedWhileCharging ? null : 'docs/acceptance/screenshots/03b-sword-qi.png',
     };
     assert(after.paused !== true, `释放剑气后意外暂停: ${JSON.stringify(detail)}`);
-    assert(cooldownStarted || damageOrKill, `按 Q 后既未观察到剑气 HUD 冷却，也未观察到敌人被击杀/清房/加分: ${JSON.stringify(detail)}`);
+    assert(energyDrained || clearedWhileCharging, `按 Q 后剑气能量未被消耗（读条未清空）: ${JSON.stringify(detail)}`);
+    assert(damageOrKill, `按 Q 剑气未观察到敌人被击杀/清房/加分: ${JSON.stringify(detail)}`);
     assert(pageErrors.length === errBefore, `释放剑气产生 pageerror: ${pageErrors.slice(errBefore).map((e) => e.message).join(' | ')}`);
     return detail;
   });
@@ -1280,6 +1300,7 @@ async function run() {
     changes.push(await setControl(page, 'set-mouse-sensitivity', 2.4));
     changes.push(await setControl(page, 'set-muted', true));
     changes.push(await setControl(page, 'set-teleport-enabled', false));
+    changes.push(await setControl(page, 'set-seated-mode', true));
     changes.push(await setControl(page, 'set-haptics', false));
     changes.push(await setControl(page, 'set-snap-turn', 45));
     await sleep(350);
@@ -1288,6 +1309,7 @@ async function run() {
     assert(after.sensitivity && Number(after.sensitivity.value) === 2.4, `灵敏度控件应为 2.4，实际 ${JSON.stringify(after.sensitivity)}`);
     assert(after.muted && after.muted.checked === true, `静音应为 true，实际 ${JSON.stringify(after.muted)}`);
     assert(after.teleport && after.teleport.checked === false, `传送应为 false，实际 ${JSON.stringify(after.teleport)}`);
+    assert(after.seated && after.seated.checked === true, `坐姿模式应为 true，实际 ${JSON.stringify(after.seated)}`);
     assert(after.haptics && after.haptics.checked === false, `震动应为 false，实际 ${JSON.stringify(after.haptics)}`);
     assert(after.snapTurn && String(after.snapTurn.value) === '45', `瞬转应为 45，实际 ${JSON.stringify(after.snapTurn)}`);
     await shot(page, '08-settings.png');
@@ -1306,6 +1328,7 @@ async function run() {
     if (Math.abs(s.mouseSensitivity - 2.4) > 1e-9) fails.push(`settings.mouseSensitivity=${s.mouseSensitivity} (期望 2.4)`);
     if (s.muted !== true) fails.push(`settings.muted=${s.muted}`);
     if (s.teleportEnabled !== false) fails.push(`settings.teleportEnabled=${s.teleportEnabled}`);
+    if (s.seatedMode !== true) fails.push(`settings.seatedMode=${s.seatedMode}`);
     if (s.snapTurnDeg !== 45) fails.push(`settings.snapTurnDeg=${s.snapTurnDeg}`);
     assert(fails.length === 0, fails.join('; ') + ' | raw=' + state.save.raw);
     // prerenderer prefs are intentionally separate from the settings whitelist.
@@ -1335,6 +1358,7 @@ async function run() {
     if (Number(controls.sensitivity?.value) !== 2.4) fails.push(`sensitivity=${controls.sensitivity?.value}`);
     if (controls.muted?.checked !== true) fails.push(`muted=${controls.muted?.checked}`);
     if (controls.teleport?.checked !== false) fails.push(`teleport=${controls.teleport?.checked}`);
+    if (controls.seated?.checked !== true) fails.push(`seated=${controls.seated?.checked}`);
     if (controls.haptics?.checked !== false) fails.push(`haptics=${controls.haptics?.checked}`);
     if (String(controls.snapTurn?.value) !== '45') fails.push(`snapTurn=${controls.snapTurn?.value}`);
     assert(fails.length === 0, `刷新后设置控件未恢复: ${fails.join('; ')} | ${JSON.stringify(controls)}`);

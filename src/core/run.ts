@@ -112,8 +112,8 @@ function createInitialPlayer(upgrades: Record<UpgradeId, number>): PlayerState {
     attackCooldownMax: PLAYER_BASE.attackCooldown,
     skillCooldown: 0,
     skillCooldownMax: PLAYER_BASE.skillCooldown,
-    swordQiCooldown: 0,
-    swordQiCooldownMax: PLAYER_BASE.swordQiCooldown,
+    swordQiEnergy: 0,
+    swordQiEnergyMax: PLAYER_BASE.swordQiEnergyMax,
     damage: PLAYER_BASE.damage,
     critChance: PLAYER_BASE.critChance,
     critMultiplier: PLAYER_BASE.critMultiplier,
@@ -396,7 +396,6 @@ export class RunEngine {
     // ---- 1. 玩家计时器 ----
     p.attackCooldown = Math.max(0, p.attackCooldown - dt);
     p.skillCooldown = Math.max(0, p.skillCooldown - dt);
-    p.swordQiCooldown = Math.max(0, p.swordQiCooldown - dt);
     p.invulnerableRemaining = Math.max(0, p.invulnerableRemaining - dt);
     p.parryCooldownRemaining = Math.max(0, p.parryCooldownRemaining - dt);
     p.parryWindowRemaining = Math.max(0, p.parryWindowRemaining - dt);
@@ -449,8 +448,8 @@ export class RunEngine {
       return;
     }
 
-    // ---- 4.5 X 型双剑气（单帧请求 + 独立冷却） ----
-    if (input.swordQi === true && p.swordQiCooldown <= 0) {
+    // ---- 4.5 X 型双剑气（单帧请求 + 能量满槽） ----
+    if (input.swordQi === true && p.swordQiEnergy >= p.swordQiEnergyMax) {
       this.castSwordQi();
     }
     if (state.phase !== 'combat') {
@@ -735,6 +734,19 @@ export class RunEngine {
     }
   }
 
+  /** 普通攻击命中累积剑气能量：命中 +16、暴击 ×1.5；从未满到满发出 swordQiReady 供 UI/音频提示。 */
+  private addSwordQiEnergy(crit: boolean): void {
+    const p = this.state.player;
+    const wasFull = p.swordQiEnergy >= p.swordQiEnergyMax;
+    p.swordQiEnergy = Math.min(
+      p.swordQiEnergyMax,
+      p.swordQiEnergy + PLAYER_BASE.swordQiEnergyPerHit * (crit ? PLAYER_BASE.swordQiEnergyCritMultiplier : 1),
+    );
+    if (!wasFull && p.swordQiEnergy >= p.swordQiEnergyMax) {
+      this.pushEvent({ type: 'swordQiReady', energy: p.swordQiEnergy });
+    }
+  }
+
   /**
    * 烈焰回旋斩：以玩家为圆心 FINISHER.radius 内全部敌人各受一次
    * 「玩家伤害 × 风舞倍率 × 2.5 × 暴击倍率」的伤害；盾卫无视正面减伤并被硬直，
@@ -790,7 +802,7 @@ export class RunEngine {
     const p = state.player;
     if (state.phase !== 'combat') return;
 
-    p.swordQiCooldown = PLAYER_BASE.swordQiCooldown;
+    p.swordQiEnergy = 0;
     const dirX = Math.sin(p.yaw);
     const dirZ = Math.cos(p.yaw);
     const wave: SwordQiWaveState = {
@@ -903,8 +915,9 @@ export class RunEngine {
       this.addEffect('deflect', target.x, target.z, 0.32, target.radius + 0.55);
       return;
     }
-    // 普通攻击（含击杀一击）累积终结充能；被弹开的攻击不计。
+    // 普通攻击（含击杀一击）累积终结充能与剑气能量；被弹开的攻击不计。
     this.addFinisherCharge();
+    this.addSwordQiEnergy(crit);
 
     // 命中附魔与回响只在目标存活时结算（击杀的一击不再附加）。
     if (target.hp <= 0) return;
@@ -1732,7 +1745,7 @@ export class RunEngine {
     p.invulnerableRemaining = 0;
     p.attackCooldown = 0;
     p.skillCooldown = 0;
-    p.swordQiCooldown = 0;
+    p.swordQiEnergy = 0;
 
     // 换房后的第一次 update 中，已按住的 block / skill 不算作新的按下（必须松开再按）；
     // 初始建房（含 debugSkipToRoom）则允许第一次 update 直接按下。

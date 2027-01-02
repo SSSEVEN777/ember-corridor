@@ -79,6 +79,7 @@ export class Overlays {
   private readonly sensInput: HTMLInputElement;
   private readonly snapSelect: HTMLSelectElement;
   private readonly teleportInput: HTMLInputElement;
+  private readonly seatedInput: HTMLInputElement;
   private readonly hapticsInput: HTMLInputElement;
   private readonly mutedInput: HTMLInputElement;
   private readonly volumeLabel: HTMLSpanElement;
@@ -138,6 +139,7 @@ export class Overlays {
     this.sensInput = q<HTMLInputElement>('set-mouse-sensitivity');
     this.snapSelect = q<HTMLSelectElement>('set-snap-turn');
     this.teleportInput = q<HTMLInputElement>('set-teleport-enabled');
+    this.seatedInput = q<HTMLInputElement>('set-seated-mode');
     this.hapticsInput = q<HTMLInputElement>('set-haptics');
     this.mutedInput = q<HTMLInputElement>('set-muted');
     this.volumeLabel = q<HTMLSpanElement>('set-volume-value');
@@ -195,6 +197,9 @@ export class Overlays {
     });
     this.teleportInput.addEventListener('change', () => {
       cb.onSettingsChange({ teleportEnabled: this.teleportInput.checked });
+    });
+    this.seatedInput.addEventListener('change', () => {
+      cb.onSettingsChange({ seatedMode: this.seatedInput.checked });
     });
     this.hapticsInput.addEventListener('change', () => {
       cb.onSettingsChange({ haptics: this.hapticsInput.checked });
@@ -474,6 +479,7 @@ export class Overlays {
     this.sensLabel.textContent = formatSensitivity(sens);
     this.snapSelect.value = String(s.snapTurnDeg);
     this.teleportInput.checked = s.teleportEnabled;
+    this.seatedInput.checked = s.seatedMode;
     this.hapticsInput.checked = s.haptics;
     this.mutedInput.checked = s.muted;
   }

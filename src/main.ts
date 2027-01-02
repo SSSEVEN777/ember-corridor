@@ -7,7 +7,7 @@ import { RunEngine } from './core/run';
 import { CombatFeedbackTracker, damageDirectionAngle } from './core/combatFeedback';
 import { loadSave, recordRun, storeSave, updateSettings } from './core/save';
 import type { BladeContact, GameEvent, GamePhase, InputState, RunState, SaveData } from './core/types';
-import { ENEMY_NAMES, ROOM_TEMPLATES, TOTAL_ROOMS, UPGRADE_BY_ID } from './data/content';
+import { ENEMY_NAMES, PLAYER_BASE, ROOM_TEMPLATES, TOTAL_ROOMS, UPGRADE_BY_ID } from './data/content';
 import { AudioManager, type SoundName } from './audio';
 import { PITCH_LIMIT, Stage } from './render/scene';
 import { XrSession, type XrFrameInput, type XrPhase } from './render/xr';
@@ -242,7 +242,7 @@ function boot(): void {
   const feedback = new CombatFeedbackTracker();
   let bannerText = '';
   let bannerUntil = 0;
-  let qiWasCooling = false;
+  let qiWasReady = false;
   let dashWasCooling = false;
   let finisherWasReady = false;
   let heartbeatAt = 0;
@@ -505,7 +505,7 @@ function boot(): void {
     feedback.reset();
     bannerText = '';
     bannerUntil = 0;
-    qiWasCooling = false;
+    qiWasReady = false;
     dashWasCooling = false;
     finisherWasReady = false;
     heartbeatAt = 0;
@@ -1052,7 +1052,8 @@ function boot(): void {
         enemies: 0,
         boss: null,
         score: 0,
-        swordQiCooldown: 0,
+        swordQiEnergy: 0,
+        swordQiEnergyMax: PLAYER_BASE.swordQiEnergyMax,
         combo: undefined,
         killBanner: undefined,
         cards: EMPTY_CARDS,
@@ -1097,7 +1098,8 @@ function boot(): void {
       enemies: st.enemies.length,
       boss: boss ? { name: boss.name || ENEMY_NAMES[boss.kind], hp: boss.hp, maxHp: boss.maxHp } : null,
       score: st.stats.embers,
-      swordQiCooldown: st.player.swordQiCooldown,
+      swordQiEnergy: st.player.swordQiEnergy,
+      swordQiEnergyMax: st.player.swordQiEnergyMax,
       finisher: { charge: st.player.finisherCharge, max: st.player.finisherMax, ready: st.player.finisherReady },
       combo: feedback.snapshot(performance.now() / 1000),
       killBanner: bannerText,
@@ -1323,7 +1325,7 @@ function boot(): void {
     // XR 输入轮询（仅沉浸会话中）
     let xf: XrFrameInput | null = null;
     if (xr.isInXr) {
-      xf = xr.poll(dt, currentXrPhase(), yaw, px, pz, save.settings.teleportEnabled, xrWalkable);
+      xf = xr.poll(dt, currentXrPhase(), yaw, px, pz, save.settings.teleportEnabled, save.settings.seatedMode, xrWalkable);
       dispatchXr(xf);
       if (!xrFirstFrameLogged) {
         xrFirstFrameLogged = true;
@@ -1399,12 +1401,12 @@ function boot(): void {
       if (state.phase === 'combat') {
         const p = state.player;
         hud.syncCombo(feedback.snapshot(nowSec));
-        const qiCooling = p.swordQiCooldown > 0.001;
-        if (qiWasCooling && !qiCooling) {
+        const qiReady = p.swordQiEnergy >= p.swordQiEnergyMax;
+        if (qiReady && !qiWasReady) {
           hud.pingReady('qi');
           audio.play('ready', { intensity: 0.8 });
         }
-        qiWasCooling = qiCooling;
+        qiWasReady = qiReady;
         const dashCooling = p.skillCooldown > 0.001;
         if (dashWasCooling && !dashCooling) hud.pingReady('dash');
         dashWasCooling = dashCooling;
@@ -1417,7 +1419,7 @@ function boot(): void {
           audio.play('lowHp', { intensity: 0.7 });
         }
       } else {
-        qiWasCooling = false;
+        qiWasReady = false;
         dashWasCooling = false;
         finisherWasReady = false;
         hud.setLowHp(false);

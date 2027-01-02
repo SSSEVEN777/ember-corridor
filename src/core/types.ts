@@ -296,10 +296,10 @@ export interface PlayerState {
   skillCooldown: number;
   /** 技能冷却总时长（恒为 6）。 */
   skillCooldownMax: number;
-  /** 剑气技能剩余冷却（秒）。 */
-  swordQiCooldown: number;
-  /** 剑气技能冷却总时长（恒为 6）。 */
-  swordQiCooldownMax: number;
+  /** 剑气能量 0..swordQiEnergyMax（普通攻击命中敌人累积，被弹开的攻击不计）。 */
+  swordQiEnergy: number;
+  /** 剑气能量满槽值（恒为 100）；满后 Q / 扳机释放并清空。 */
+  swordQiEnergyMax: number;
   /** 派生数值（随升级实时刷新）。 */
   damage: number;
   critChance: number;
@@ -584,6 +584,13 @@ export interface FinisherReadyEvent {
   charge: number;
 }
 
+/** 剑气能量从未满到满的一次性提示事件（满后保持满，不重复发出）。 */
+export interface SwordQiReadyEvent {
+  type: 'swordQiReady';
+  /** 当前能量（等于满槽值）。 */
+  energy: number;
+}
+
 /** 烈焰回旋斩：满槽后由下一次普通攻击/挥砍触发，命中半径内全部敌人。 */
 export interface FinisherEvent {
   type: 'finisher';
@@ -664,6 +671,7 @@ export type GameEvent =
   | SwordQiEvent
   | DeflectEvent
   | FinisherReadyEvent
+  | SwordQiReadyEvent
   | FinisherEvent
   | BossPhaseEvent
   | RoomClearEvent
@@ -716,6 +724,8 @@ export type SnapTurnDeg = 30 | 45;
 export interface SaveSettings {
   snapTurnDeg: SnapTurnDeg;
   teleportEnabled: boolean;
+  /** 坐姿模式：VR 中按实时头高自动抬高玩家 rig，使坐姿玩家的眼/手高度与站姿对齐。 */
+  seatedMode: boolean;
   muted: boolean;
   /** 0..1 */
   volume: number;

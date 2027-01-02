@@ -96,6 +96,8 @@ export class XrSession {
   private snapCooldown = 0;
   /** 松开右握持结束传送后，若左摇杆仍推着，需回中一次才恢复平移，避免刚落地就继续前冲。 */
   private teleportStickLatch = false;
+  /** 坐姿模式当前抬升高度（m）：按实时头高向站姿眼高平滑对齐，0 表示不抬升。 */
+  private seatedLift = 0;
 
   /**
    * 真机 VR 专用玩家 rig：只承载核心玩家的世界 x/z 与 yaw。
@@ -325,8 +327,9 @@ export class XrSession {
     this.rigCamera = camera;
   }
 
-  /** 退出 XR 时解除相机挂载并归零局部变换，避免下次进入残留位姿。 */
+  /** 退出 XR 时解除相机挂载并归零局部变换与坐姿抬升，避免下次进入残留位姿。 */
   private detachXrCamera(): void {
+    this.seatedLift = 0;
     const cam = this.rigCamera ?? this.xrCamera;
     if (!cam) return;
     if (cam.parent === this.rig) cam.parent = null;
@@ -336,15 +339,15 @@ export class XrSession {
   }
 
   private applyRigPose(): void {
-    this.rig.position.set(this.lastPlayerX, 0, this.lastPlayerZ);
+    this.rig.position.set(this.lastPlayerX, this.seatedLift, this.lastPlayerZ);
     if (!this.rig.rotationQuaternion) this.rig.rotationQuaternion = new Quaternion();
     Quaternion.RotationYawPitchRollToRef(this.lastPlayerYaw, 0, 0, this.rig.rotationQuaternion);
   }
 
   /**
    * 让 XR 玩家 rig 跟随核心玩家位置/朝向。
-   * 只写 rig（世界 x/z + 仅 yaw，y=0），绝不逐帧写 XR 相机的 position/rotation：
-   * 相机局部姿态必须留给 WebXRCamera 的 local-floor 每帧更新（真实眼高与头部旋转）。
+   * 只写 rig（世界 x/z + 仅 yaw；y 只承载坐姿模式抬升，默认 0），绝不逐帧写 XR 相机的
+   * position/rotation：相机局部姿态必须留给 WebXRCamera 的 local-floor 每帧更新（真实眼高与头部旋转）。
    * 缓存位姿供 onInitialXRPoseSetObservable 回调使用（该回调触发时 inXrFlag 仍为 false）。
    */
   syncCamera(x: number, z: number, yaw: number): void {
@@ -411,6 +414,7 @@ export class XrSession {
     playerX: number,
     playerZ: number,
     teleportEnabled: boolean,
+    seatedMode: boolean,
     isWalkable: (x: number, z: number, radius: number) => boolean,
   ): XrFrameInput {
     const f = this.frame;
@@ -429,7 +433,21 @@ export class XrSession {
     f.teleportRelease = false;
     if (!this.inXrFlag) {
       this.hideTeleport();
+      this.seatedLift = 0;
       return f;
+    }
+
+    // 坐姿模式：按实时头高把 rig 平滑抬升到站姿眼高（1.6m，封顶 1.25m 防倒挂）。
+    // 命中判定是 2D（x/z）不受影响，这里只纠正视觉高度——坐姿玩家的手/剑与敌人身体对齐。
+    const headY = this.rigCamera ? this.rigCamera.position.y : 0;
+    const targetLift =
+      seatedMode && headY > 0.05 ? Math.min(1.25, Math.max(0, 1.6 - headY)) : 0;
+    const diff = targetLift - this.seatedLift;
+    if (Math.abs(diff) > 0.5) {
+      this.seatedLift = targetLift;
+    } else {
+      this.seatedLift += diff * Math.min(1, Math.max(0, dt) * 6);
+      if (Math.abs(targetLift - this.seatedLift) < 0.005) this.seatedLift = targetLift;
     }
 
     const step = dt > 0 ? dt : 0;

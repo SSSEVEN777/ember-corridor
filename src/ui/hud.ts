@@ -300,7 +300,8 @@ export class Hud {
     this.hpGhost.style.width = toPercent(this.ghostRatio);
     this.hpText.classList.toggle('is-low', hpRatio < 0.3);
     this.dashFill.style.width = toPercent(1 - p.skillCooldown / p.skillCooldownMax);
-    this.qiFill.style.width = toPercent(1 - p.swordQiCooldown / p.swordQiCooldownMax);
+    this.qiFill.style.width = toPercent(p.swordQiEnergyMax > 0 ? p.swordQiEnergy / p.swordQiEnergyMax : 0);
+    this.qiFill.classList.toggle('is-ready', p.swordQiEnergy >= p.swordQiEnergyMax);
     const finisherRatio = p.finisherMax > 0 ? p.finisherCharge / p.finisherMax : 0;
     this.finisherFill.style.width = toPercent(finisherRatio);
     this.finisherBar.classList.toggle('is-full', p.finisherReady);
@@ -323,7 +324,8 @@ export class Hud {
       this.lastTextAt = nowMs;
       this.hpText.textContent = `${Math.ceil(Math.max(0, p.hp))} / ${Math.round(p.maxHp)}`;
       this.dashText.textContent = p.skillCooldown <= 0.0001 ? '就绪' : `${p.skillCooldown.toFixed(1)}s`;
-      this.qiText.textContent = p.swordQiCooldown <= 0.0001 ? '就绪' : `${p.swordQiCooldown.toFixed(1)}s`;
+      this.qiText.textContent =
+        p.swordQiEnergy >= p.swordQiEnergyMax ? '就绪' : `${Math.floor((p.swordQiEnergy / p.swordQiEnergyMax) * 100)}%`;
       this.finisherText.textContent = p.finisherReady ? '就绪！' : `${p.finisherCharge} / ${p.finisherMax}`;
       this.roomLabel.textContent = `第 ${state.roomIndex + 1} / ${state.totalRooms} 层 · ${state.room.name}`;
       if (state.phase === 'combat') {

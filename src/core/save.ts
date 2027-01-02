@@ -53,6 +53,7 @@ export function defaultSave(): SaveData {
     settings: {
       snapTurnDeg: 45,
       teleportEnabled: true,
+      seatedMode: false,
       muted: false,
       volume: 0.8,
       mouseSensitivity: DEFAULT_MOUSE_SENSITIVITY,
@@ -71,6 +72,7 @@ function sanitizeSettings(value: unknown): SaveSettings {
   return {
     snapTurnDeg,
     teleportEnabled: typeof value.teleportEnabled === 'boolean' ? value.teleportEnabled : defaults.teleportEnabled,
+    seatedMode: typeof value.seatedMode === 'boolean' ? value.seatedMode : defaults.seatedMode,
     muted: typeof value.muted === 'boolean' ? value.muted : defaults.muted,
     volume: clampNumber(volumeRaw, MIN_VOLUME, MAX_VOLUME),
     mouseSensitivity: clampNumber(

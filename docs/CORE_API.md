@@ -603,6 +603,7 @@ interface SaveData {
 interface SaveSettings {
   snapTurnDeg: 30 | 45;             // 默认 45
   teleportEnabled: boolean;         // 默认 true
+  seatedMode: boolean;              // 默认 false；VR 坐姿模式（渲染层按实时头高抬升 rig）
   muted: boolean;                   // 默认 false
   volume: number;                   // 0..1，默认 0.8（越界钳制）
   mouseSensitivity: number;         // 0.1..5，默认 1.0（旧存档缺失该字段时加载为 1.0）

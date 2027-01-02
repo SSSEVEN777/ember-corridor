@@ -334,6 +334,12 @@ body.xr-active #game-canvas {
   box-shadow: 0 0 10px rgba(255, 179, 71, 0.48);
 }
 
+/* 剑气能量满槽：提亮并加光晕，提示可以按 Q / 扳机释放 */
+.qi-fill.is-ready {
+  background: linear-gradient(90deg, #ffd27a 0%, #fff3d6 60%, #ffffff 100%);
+  box-shadow: 0 0 14px rgba(255, 214, 130, 0.85);
+}
+
 .qi-row .hud-label {
   color: rgba(255, 196, 112, 0.92);
 }

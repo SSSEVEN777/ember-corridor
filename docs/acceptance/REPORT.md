@@ -216,3 +216,12 @@ node scripts\browser-acceptance.mjs
    - 头显中确认：① 不再黑屏且场景/双手武器/VR 面板可见；② 右手扳机攻击与面板选卡、左手 squeeze 格挡、A/X 技能、B/Y 暂停/恢复、右摇杆分段瞬转、左摇杆传送标记与合法落点；③ 设置中的震动开关与手柄震动（若有）生效；④ 退出 VR 后桌面标题/HUD/输入恢复正常，并可再次进入 VR。
    - 若仍卡在 `enter resolved` 且无 `state changed in-xr`，记录该段日志与 `xrdebug` 输出；若停在 `enter requested`/`enter failed`，记录中文失败原因与浏览器权限/HTTPS 情况。
 5. **非阻断观察（既有错误路径，非本次修复引入）**：`WebXRDefaultExperience.CreateAsync` 内部捕获异常时会返回未装好 `baseExperience` 的部分对象（`.../XR/webXRDefaultExperience.js:112-115`），`src/render/xr.ts:164` 的 `attach(experience)` 随后可能抛出 `TypeError`，导致 `init` 保存的 `lastError` 变成属性访问错误而非原始初始化原因（`src/render/xr.ts:166-170`）。它不影响正常进入 XR 的本次修复结论；建议后续在 `attach` 前检查 `experience.baseExperience`/`experience.input` 是否就绪并保留原始错误，本次只读验收未改动源码。
+
+---
+
+## 2027-01-02 追加回归（剑气能量制 + 坐姿模式）
+
+- 回归时间：2027-01-02 19:30–19:35（Asia/Shanghai）；改动范围：剑气 6s 冷却改为**近战充能能量制**（`SaveSettings`/`PlayerState` 新增 seatedMode 与剑气能量字段，`src/core/run.ts`、`src/ui/hud.ts`、`src/render/vrpanel.ts`、`src/render/xr.ts` 坐姿抬升、设置面板新「坐姿模式」勾选框），文档与验收脚本同步。
+- 回归结果：`tsc --noEmit` exit 0；Vitest **204/204**（10 文件，含重写的 `tests/sword-qi.test.ts` 8 项与扩展的 `tests/core-save.test.ts` seatedMode 白名单断言）；`vite build` exit 0（`dist/assets/index-DDG23800.js` 2,499.89 kB / gzip 603.15 kB）；`node scripts/browser-acceptance.mjs` exit 0，`browser-result.json` verdict=pass、**40/40 PASS**（S3.7 重写为能量制：先普通攻击充能至 HUD「就绪」，按 `Q` 后能量清空且敌人被击杀/清房；S9.1–S9.3 设置七控件含新增坐姿开关，`seatedMode:true` 写入 `save.settings` 并在刷新后恢复），pageErrors/consoleErrors/requestFailures 均 0。
+- 注意：本文正文第 4/6 节的「六项设置」「5 键白名单」为历史快照；当前实际为**七项控件 / 6 键白名单**（新增 `seatedMode`），以 `docs/acceptance/browser-result.json` 与 `docs/CORE_API.md` 为准。
+- 仍不覆盖 PICO 4 真机：坐姿模式抬升观感、扳机释放能量剑气的真机手感，见 `docs/PICO_CHECKLIST.md` §5/§6.2a。

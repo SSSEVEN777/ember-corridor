@@ -59,8 +59,9 @@ export interface VrPanelModel {
   readonly enemies: number;
   readonly boss: { readonly name: string; readonly hp: number; readonly maxHp: number } | null;
   readonly score: number;
-  /** 剑气冷却剩余秒数；0 表示就绪。可选，用于 VR 面板底部提示。 */
-  readonly swordQiCooldown?: number;
+  /** 剑气能量 0..max；可选，用于 VR 面板底部提示。 */
+  readonly swordQiEnergy?: number;
+  readonly swordQiEnergyMax?: number;
   /** 终结技充能：蓄满后下一次攻击自动释放烈焰回旋斩。 */
   readonly finisher?: { readonly charge: number; readonly max: number; readonly ready: boolean };
   /** 当前连击数（≥2 显示）与档位文案。 */
@@ -214,7 +215,10 @@ export class VrPanel {
     }
     if (m.phase === 'combat') {
       const boss = m.boss ? `${Math.ceil(m.boss.hp)}/${m.boss.maxHp}` : '-';
-      const qi = m.swordQiCooldown !== undefined ? Math.ceil(m.swordQiCooldown * 2) / 2 : '-';
+      const qi =
+        m.swordQiEnergy !== undefined && m.swordQiEnergyMax
+          ? Math.round((m.swordQiEnergy / m.swordQiEnergyMax) * 20) / 20
+          : '-';
       const fin = m.finisher ? `${m.finisher.charge}/${m.finisher.ready ? 'R' : ''}` : '-';
       const combo = m.combo && m.combo.count >= 2 ? `${m.combo.count}:${m.combo.label}` : '-';
       return `c:${Math.ceil(m.hp)}/${m.maxHp}:${m.roomIndex}:${m.enemies}:${boss}:${m.score}:${qi}:${fin}:${combo}:${m.killBanner ?? ''}`;
@@ -478,10 +482,11 @@ export class VrPanel {
     this.font(18, '500');
     ctx.fillStyle = C.muted;
     ctx.fillText(`SCORE ${m.score}`, 470, 98, 200);
-    if (m.swordQiCooldown !== undefined) {
-      const ready = m.swordQiCooldown <= 0.0001;
+    if (m.swordQiEnergy !== undefined && m.swordQiEnergyMax) {
+      const ready = m.swordQiEnergy >= m.swordQiEnergyMax;
+      const pct = Math.round((m.swordQiEnergy / m.swordQiEnergyMax) * 100);
       ctx.fillStyle = ready ? C.amberHot : C.muted;
-      ctx.fillText(ready ? '剑气 就绪（按扳机释放）' : `剑气 ${m.swordQiCooldown.toFixed(1)}s`, 660, 98, 330);
+      ctx.fillText(ready ? '剑气 就绪（按扳机释放）' : `剑气 ${pct}%`, 660, 98, 330);
     }
     if (m.combo && m.combo.count >= 2) {
       this.font(30, '800');

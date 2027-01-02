@@ -159,6 +159,7 @@ describe('defaultSave', () => {
       settings: {
         snapTurnDeg: 45,
         teleportEnabled: true,
+        seatedMode: false,
         muted: false,
         volume: 0.8,
         mouseSensitivity: 1,
@@ -271,6 +272,7 @@ describe('loadSave 安全回退', () => {
         settings: {
           snapTurnDeg: 60,
           teleportEnabled: 'yes',
+          seatedMode: 'on',
           muted: 1,
           volume: 5,
           mouseSensitivity: 'fast',
@@ -280,6 +282,7 @@ describe('loadSave 安全回退', () => {
     let s = loadSave(mem).settings;
     expect(s.snapTurnDeg).toBe(45);
     expect(s.teleportEnabled).toBe(true);
+    expect(s.seatedMode).toBe(false);
     expect(s.muted).toBe(false);
     expect(s.volume).toBe(1);
     expect(s.mouseSensitivity).toBe(1);
@@ -288,12 +291,13 @@ describe('loadSave 安全回退', () => {
       SAVE_STORAGE_KEY,
       JSON.stringify({
         version: 1,
-        settings: { snapTurnDeg: 30, teleportEnabled: false, muted: true, volume: -3, mouseSensitivity: 99 },
+        settings: { snapTurnDeg: 30, teleportEnabled: false, seatedMode: true, muted: true, volume: -3, mouseSensitivity: 99 },
       }),
     );
     s = loadSave(mem).settings;
     expect(s.snapTurnDeg).toBe(30);
     expect(s.teleportEnabled).toBe(false);
+    expect(s.seatedMode).toBe(true);
     expect(s.muted).toBe(true);
     expect(s.volume).toBe(0);
     expect(s.mouseSensitivity).toBe(5);
@@ -423,7 +427,7 @@ describe('storeSave 读写往返', () => {
       victories: 1,
       runs: 7,
       unlockedUpgrades: ['ember_edge', 'frost_touch', 'gale_crit'],
-      settings: { snapTurnDeg: 30, teleportEnabled: false, muted: true, volume: 0.35, mouseSensitivity: 2.5 },
+      settings: { snapTurnDeg: 30, teleportEnabled: false, seatedMode: true, muted: true, volume: 0.35, mouseSensitivity: 2.5 },
       lastSeed: 'round-trip',
       history: [{ seed: 'round-trip', result: 'defeat', room: 5, date: '2026-02-02T00:00:00.000Z' }],
     };
@@ -617,6 +621,7 @@ describe('updateSettings', () => {
     const next = updateSettings(save, {
       snapTurnDeg: 30,
       teleportEnabled: false,
+      seatedMode: true,
       muted: true,
       volume: 2,
       mouseSensitivity: -1,
@@ -629,6 +634,7 @@ describe('updateSettings', () => {
       settings: {
         snapTurnDeg: 30,
         teleportEnabled: false,
+        seatedMode: true,
         muted: true,
         volume: 1,
         mouseSensitivity: 0.1,
